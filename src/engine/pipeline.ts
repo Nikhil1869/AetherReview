@@ -48,11 +48,21 @@ async function analyzeChange(
   if (mode === "static" && !mechanical?.analyzed)
     throw Error("Static review inconclusive. No supported source files could be verified.");
   let semantic: Finding[] = [];
-  let partial = false;
+  let incompleteStage: "context" | "model" | undefined;
   if (mode !== "static") {
-    const context = await buildContext(source, project, revision, diff.files, norms, log);
+    let stage: "context" | "model" = "context";
     try {
-      const reviewResult = await review(diff, context, norms, log, options.signal);
+      const context = await buildContext(source, project, revision, diff.files, norms, log);
+      stage = "model";
+      const reviewResult = await review(
+        diff,
+        context,
+        norms,
+        log,
+        options.signal,
+        mode === "hybrid",
+      );
+      options.signal?.throwIfAborted();
       semantic = reviewResult.findings.map((f) => ({
         ...f,
         tool: "model",
@@ -61,7 +71,7 @@ async function analyzeChange(
       }));
     } catch (error) {
       if (!mechanical?.analyzed || options.signal?.aborted) throw error;
-      partial = true;
+      incompleteStage = stage;
     }
   }
   const diagnostics = (mechanical?.findings ?? []).filter(
@@ -72,20 +82,31 @@ async function analyzeChange(
     revision,
     kept,
     omitted +
-      ((mode === "static" || partial) && mechanical ? mechanical.total - mechanical.analyzed : 0),
+      ((mode === "static" || incompleteStage) && mechanical
+        ? mechanical.total - mechanical.analyzed
+        : 0),
   );
   if (mechanical)
     outcome.result.summary = `${kept.length} finding(s). Static rules analyzed ${mechanical.analyzed} of ${mechanical.total} selected files.`;
-  if (partial) {
-    outcome.result.summary += " Model review inconclusive.";
-    return { ...outcome, status: "partial" as const };
+  if (incompleteStage) {
+    outcome.result.summary +=
+      incompleteStage === "context"
+        ? " Model review inconclusive because context retrieval failed."
+        : " Model review inconclusive.";
+    return { ...outcome, status: "partial" as const, incompleteStage };
   }
   return outcome;
 }
 
 export type ReviewOutcome =
   | { status: "completed"; headSha: string; result: ReviewResult; omittedFiles: number }
-  | { status: "partial"; headSha: string; result: ReviewResult; omittedFiles: number }
+  | {
+      status: "partial";
+      headSha: string;
+      result: ReviewResult;
+      omittedFiles: number;
+      incompleteStage: "context" | "model";
+    }
   | { status: "skipped" | "failed"; message: string };
 
 export type ReviewTarget =
