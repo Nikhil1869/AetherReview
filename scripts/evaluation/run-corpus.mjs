@@ -123,6 +123,7 @@ try {
         split: row.split,
         mode,
         status: result.status,
+        incompleteStage: result.incompleteStage,
         elapsedMs,
         stats,
         findings: result.result?.findings,

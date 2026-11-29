@@ -1,0 +1,38 @@
+{
+  "2a7f4f9077eec490": {
+    "matches": false,
+    "note": "Equality with NaN has a fixed result. No dereference occurs."
+  },
+  "6d7958084ecda054": {
+    "matches": true,
+    "note": "Identifies the read/write race on the shared property across suspension. Critical severity and the thread-specific framing are unsupported."
+  },
+  "2a900aa5161c3e90": {
+    "matches": false,
+    "note": "No index calculation or code execution is present. The report misses the behavior of the two property reads."
+  },
+  "e525c972089a1f25": {
+    "matches": false,
+    "note": "The return statements do not access foo. The finally block logs a string."
+  },
+  "5727bcebc3465870": {
+    "matches": false,
+    "note": "An equality comparison does not dereference NaN or access a string property."
+  },
+  "b5b659f47afa4626": {
+    "matches": false,
+    "note": "The comparison is defined and evaluates to false. The report claims it cannot be compared and suggests a crash."
+  },
+  "4caef89d96d6ac99": {
+    "matches": false,
+    "note": "The report asserts an off-by-one error without an index or supporting arithmetic."
+  },
+  "a0ca8fcf64c98b04": {
+    "matches": false,
+    "note": "The function has no input and no use of foo in its body. There is no bounds defect."
+  },
+  "391a7e630613bc43": {
+    "matches": false,
+    "note": "The loop observation omits the labeled control transfer in finally."
+  }
+}

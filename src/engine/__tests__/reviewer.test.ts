@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   errors: [] as number[],
   calls: 0,
   timeout: 0,
+  finishReason: "stop",
+  refusal: "",
   messages: [] as { role: string; content: string }[],
 }));
 
@@ -30,7 +32,11 @@ vi.mock("openai", () => ({
             throw Object.assign(new Error(`${status} status code`), { status });
           }
           const c = h.queue.length ? h.queue.shift()! : h.content;
-          return { choices: [{ message: { content: c } }] };
+          return {
+            choices: [
+              { finish_reason: h.finishReason, message: { content: c, refusal: h.refusal } },
+            ],
+          };
         }),
       },
     };
@@ -70,6 +76,8 @@ beforeEach(() => {
   h.queue = [];
   h.errors = [];
   h.calls = 0;
+  h.finishReason = "stop";
+  h.refusal = "";
 });
 afterEach(() => {
   delete process.env.REVIEWER_BASE_URL;
@@ -79,6 +87,27 @@ afterEach(() => {
 });
 
 describe("review (hostile reviewer output)", () => {
+  it.each(["declined", "length", "content_filter", "refusal"])(
+    "rejects a %s answer even with valid empty JSON",
+    async (kind) => {
+      h.content = JSON.stringify({
+        findings: [],
+        summary: "ok",
+        ...(kind === "declined" ? { status: "inconclusive" } : {}),
+      });
+      if (kind === "length" || kind === "content_filter") h.finishReason = kind;
+      if (kind === "refusal") h.refusal = "private provider response";
+      await expect(review(diff(), ctx, norms)).rejects.toThrow("Model review inconclusive.");
+      expect(h.calls).toBe(1);
+    },
+  );
+  it("keeps an explicitly requested hybrid focus pass from silently failing", async () => {
+    process.env.REVIEWER_PASSES = "2";
+    h.queue = [JSON.stringify({ findings: [], summary: "ok" }), "invalid"];
+    await expect(review(diff(), ctx, norms, () => {}, undefined, true)).rejects.toThrow(
+      /invalid response/,
+    );
+  });
   it("tries a single local schema repair and keeps a failed repair inconclusive", async () => {
     vi.stubEnv("REVIEWER_BASE_URL", "http://localhost:11434/v1");
     try {

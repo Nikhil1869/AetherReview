@@ -96,6 +96,9 @@ export function renderSarif(outcome: ReviewOutcome) {
                 status: outcome.status,
                 headSha: outcome.headSha,
                 omittedFiles: outcome.omittedFiles,
+                ...(outcome.status === "partial"
+                  ? { incompleteStage: outcome.incompleteStage }
+                  : {}),
               }
             : { status: outcome.status, message: outcome.message },
         results,

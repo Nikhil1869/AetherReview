@@ -41,6 +41,23 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("runReview", () => {
+  it("keeps a verified diagnostic when context construction fails before inference", async () => {
+    const line = "const missing = count === NaN;";
+    const fake = makeFakeForge({ diffs: [{ ...diff, diff: "@@ -0,0 +1 @@\n+" + line }] });
+    ph.fake = fake;
+    vi.mocked(fake.getFile).mockImplementation(async (_, path) => (path === "a.ts" ? line : null));
+    const { buildContext } = await import("../bundler.js");
+    vi.mocked(buildContext).mockRejectedValueOnce(new Error("private context"));
+    const result = await runReview(job(), () => {}, { analysis: "hybrid" });
+    expect(result).toMatchObject({
+      status: "partial",
+      incompleteStage: "context",
+      result: { findings: [{ rule: "nan-comparison", line: 1, evidence: line }] },
+    });
+    expect(JSON.stringify(result)).not.toContain("private context");
+    expect(review).not.toHaveBeenCalled();
+    expect(fake.postStatus).not.toHaveBeenCalled();
+  }, 30_000);
   it.each([
     ["const matches = input === [];", 1],
     ["const matches = input.length === 0;", 0],
@@ -54,7 +71,7 @@ describe("runReview", () => {
       );
       vi.mocked(review).mockRejectedValue(new Error("private model response"));
       const outcome = await runReview(job(), () => {}, { analysis: "hybrid" });
-      expect(outcome.status).toBe("partial");
+      expect(outcome).toMatchObject({ status: "partial", incompleteStage: "model" });
       if (!("result" in outcome)) throw Error("Missing static analysis result");
       expect(outcome.result.findings).toHaveLength(count);
       expect(outcome.result.summary).toContain("Model review inconclusive");
