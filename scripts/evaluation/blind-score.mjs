@@ -28,15 +28,14 @@ assert(
   /^[0-9a-f]{64}$/.test(expectedLabelHash) && /^[0-9a-f]{64}$/.test(expectedManifestHash),
   "Usage: blind-score.mjs inputs config frozen-dir private-labels private-judgments sealed-label-sha frozen-manifest-sha",
 );
-const worktrees = execFileSync("git", ["worktree", "list", "--porcelain", "-z"], {
-  cwd: project,
-  encoding: "utf8",
-})
+const git = (...args) => execFileSync("git", args, { cwd: project, encoding: "utf8" });
+const worktrees = git("worktree", "list", "--porcelain", "-z")
   .split("\0")
   .filter((s) => s.startsWith("worktree "))
   .map((s) => s.slice(9));
+worktrees.push(git("rev-parse", "--path-format=absolute", "--git-common-dir").trim());
 const privatePaths = await Promise.all([labelPath, judgmentPath].map((p) => realpath(p)));
-for (const tree of worktrees)
+for (const tree of await Promise.all(worktrees.map((tree) => realpath(tree))))
   for (const path of privatePaths) {
     const rel = relative(tree, path);
     assert(
