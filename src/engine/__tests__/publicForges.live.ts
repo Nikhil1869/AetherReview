@@ -96,7 +96,9 @@ it.each([
       });
       const outcome = await runReview({ forge, projectId, prNumber }, () => {});
       expect(outcome, outcome.status === "failed" ? outcome.message : undefined).toMatchObject({
-        status: "completed",
+        status: "partial",
+        incompleteStage: "coverage",
+        omittedFiles: expect.any(Number),
         result: { findings: [{ file: file.newPath, line: line.line }] },
       });
       expect(blocked).toEqual([]);
@@ -110,7 +112,7 @@ it.each([
           files: diffs.length,
           verifiedAddedLines: added,
           anchor: [file.newPath, line.line],
-          omitted: outcome.status === "completed" ? outcome.omittedFiles : null,
+          omitted: outcome.status === "partial" ? outcome.omittedFiles : null,
         }),
       );
     } finally {

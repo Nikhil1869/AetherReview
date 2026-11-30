@@ -48,7 +48,7 @@ async function analyzeChange(
   if (mode === "static" && !mechanical?.analyzed)
     throw Error("Static review inconclusive. No supported source files could be verified.");
   let semantic: Finding[] = [];
-  let incompleteStage: "context" | "model" | undefined;
+  let incompleteStage: "context" | "model" | "coverage" | undefined;
   if (mode !== "static") {
     let stage: "context" | "model" = "context";
     try {
@@ -61,8 +61,10 @@ async function analyzeChange(
         log,
         options.signal,
         mode === "hybrid",
+        mechanical?.findings.filter((f) => norms.categories[f.category] !== false),
       );
       options.signal?.throwIfAborted();
+      if (reviewResult.incomplete) incompleteStage = "model";
       semantic = reviewResult.findings.map((f) => ({
         ...f,
         tool: "model",
@@ -81,18 +83,18 @@ async function analyzeChange(
   const outcome = completedReview(
     revision,
     kept,
-    omitted +
-      ((mode === "static" || incompleteStage) && mechanical
-        ? mechanical.total - mechanical.analyzed
-        : 0),
+    omitted + (mechanical ? mechanical.total - mechanical.analyzed : 0),
   );
   if (mechanical)
     outcome.result.summary = `${kept.length} finding(s). Static rules analyzed ${mechanical.analyzed} of ${mechanical.total} selected files.`;
+  if (outcome.omittedFiles && !incompleteStage) incompleteStage = "coverage";
   if (incompleteStage) {
     outcome.result.summary +=
-      incompleteStage === "context"
-        ? " Model review inconclusive because context retrieval failed."
-        : " Model review inconclusive.";
+      incompleteStage === "coverage"
+        ? " Review incomplete: selected files were not fully analyzed."
+        : incompleteStage === "context"
+          ? " Model review inconclusive because context retrieval failed."
+          : " Model review inconclusive.";
     return { ...outcome, status: "partial" as const, incompleteStage };
   }
   return outcome;
@@ -105,7 +107,7 @@ export type ReviewOutcome =
       headSha: string;
       result: ReviewResult;
       omittedFiles: number;
-      incompleteStage: "context" | "model";
+      incompleteStage: "context" | "model" | "coverage";
     }
   | { status: "skipped" | "failed"; message: string };
 
@@ -281,6 +283,8 @@ export async function runReview(
       }
     };
     await ensureCurrent();
+    if (options.publish && outcome.status === "partial")
+      throw Error("Incomplete review. Publication stopped.");
     if (options.publish === true) {
       gl.beforeWrite = ensureCurrent;
       await withPublicationAudit(job.forge, projectId, prNumber, headRef, async () => {
@@ -370,6 +374,7 @@ export async function runPushReview(
     }
     const context = await buildContext(gl, projectId, headSha, diff.files, norms, log);
     const result = await review(diff, context, norms, log, options.signal);
+    if (result.incomplete) throw Error("Incomplete review. Publication stopped.");
     const kept = acceptedFindings(result, norms);
     if (options.signal?.aborted || !state.isLatest(projectId, ref, headSha)) return;
     log(`branch=${branch} found=${result.findings.length} kept=${kept.length}`);

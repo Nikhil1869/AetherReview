@@ -83,6 +83,52 @@ const CATEGORIES = new Set([
   "testing",
 ]);
 
+// The local grammar constrains generation. Keep the same client-side validator for every endpoint.
+const localFormat = {
+  type: "json_schema" as const,
+  json_schema: {
+    name: "source_review",
+    schema: {
+      type: "object",
+      properties: {
+        findings: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              file: { type: "string" },
+              line: { type: "integer", minimum: 1 },
+              evidence: { type: "string" },
+              severity: { enum: [...SEVERITIES] },
+              category: { enum: [...CATEGORIES] },
+              confidence: { type: "number", minimum: 0, maximum: 1 },
+              title: { type: "string" },
+              comment: { type: "string" },
+              suggestion: { type: "string" },
+              suggested_code: { type: "string" },
+            },
+            required: [
+              "file",
+              "line",
+              "evidence",
+              "severity",
+              "category",
+              "confidence",
+              "title",
+              "comment",
+            ],
+            additionalProperties: false,
+          },
+        },
+        summary: { type: "string" },
+        status: { enum: ["completed", "inconclusive"] },
+      },
+      required: ["findings", "summary"],
+      additionalProperties: false,
+    },
+  },
+};
+
 function systemPrompt(norms: Norms): string {
   const parts = [BASE_PROMPT];
   const enabled = Object.entries(norms.categories)
@@ -165,13 +211,18 @@ function checkEvidence(findings: Finding[], files: FileDiff[]): Finding[] {
   });
 }
 
-/** Union findings from multiple passes: same file, same category, within ±3
- * lines = the same issue seen twice — keep the higher-confidence copy. */
+/** Collapse identical diagnoses with line jitter, preserving distinct nearby defects. */
 export function dedupeFindings(findings: Finding[]): Finding[] {
   const out: Finding[] = [];
   for (const f of findings) {
     const dup = out.findIndex(
-      (o) => o.file === f.file && o.category === f.category && Math.abs(o.line - f.line) <= 3,
+      (o) =>
+        o.file === f.file &&
+        o.category === f.category &&
+        Math.abs(o.line - f.line) <= 3 &&
+        o.title === f.title &&
+        o.comment === f.comment &&
+        o.evidence === f.evidence,
     );
     if (dup === -1) out.push(f);
     else if (f.confidence > out[dup].confidence) out[dup] = f;
@@ -250,6 +301,7 @@ async function runPass(
   user: string,
   log: (msg: string) => void,
   signal?: AbortSignal,
+  constrained = false,
 ): Promise<ReviewResult & { unparsed: number }> {
   const messages = [
     { role: "system" as const, content: system },
@@ -264,7 +316,7 @@ async function runPass(
         model,
         messages,
         temperature: 0.2,
-        response_format: { type: "json_object" },
+        response_format: constrained ? localFormat : { type: "json_object" },
       },
       log,
       signal,
@@ -317,6 +369,7 @@ export async function review(
   log: (msg: string) => void = () => {},
   signal?: AbortSignal,
   requireAllPasses = false,
+  staticFindings: readonly Finding[] = [],
 ): Promise<ReviewResult> {
   const s = reviewerSettings();
   const endpoint = parseReviewerEndpoint(s.baseUrl);
@@ -348,7 +401,11 @@ export async function review(
       });
     },
   });
-  const system = systemPrompt(norms);
+  const system =
+    systemPrompt(norms) +
+    (staticFindings.length
+      ? "\nVerified observations come from the local parser. Report additional, distinct defects only. Identify the operation that causes the claimed behavior; a matching quotation alone is insufficient."
+      : "");
   const preferences = { guidelines: norms.guidelines, examples: norms.examples };
   const files = diff.files.filter(
     (f) => !sensitivePath(f.oldPath) && !sensitivePath(f.newPath) && !sensitiveText(f.diff),
@@ -372,6 +429,17 @@ export async function review(
     preferences: guidance.some(sensitiveText) ? undefined : preferences,
     context: contextFiles,
     notes: context.notes.filter((n) => !sensitiveText(n)),
+    ...(staticFindings.length
+      ? {
+          verifiedObservations: staticFindings
+            .filter(
+              (f) =>
+                f.verification === "rule-verified" && files.some((file) => file.newPath === f.file),
+            )
+            .slice(0, 16)
+            .map((f) => ({ file: f.file, line: f.line, rule: f.rule, observation: f.title })),
+        }
+      : {}),
     patches: files.map((f) => ({ file: f.newPath, patch: numberedPatch(f.diff) })),
   });
   const foci = ["security", "logic"].slice(0, s.passes - 1);
@@ -382,7 +450,7 @@ export async function review(
   // general pass failure is fatal (existing behaviour); focus passes are best-effort
   const generalPass = async () => {
     try {
-      return await runPass(client, s.model, system, user, log, signal);
+      return await runPass(client, s.model, system, user, log, signal, isLoopback(endpoint));
     } catch (error) {
       if (!(error instanceof InvalidReviewResponse) || !isLoopback(endpoint) || signal?.aborted)
         throw error;
@@ -393,18 +461,29 @@ export async function review(
         user,
         log,
         signal,
+        isLoopback(endpoint),
       );
       if (!repaired.findings.length) throw error;
       return repaired;
     }
   };
+  let focusFailed = false;
   const [general, ...extras] = await Promise.all([
     generalPass().catch((e) => {
       throw describeModelError(e, s.model);
     }),
     ...foci.map((f) =>
-      runPass(client, s.model, `${system}\n\n${FOCUS_PROMPTS[f]}`, user, log, signal).catch((e) => {
+      runPass(
+        client,
+        s.model,
+        `${system}\n\n${FOCUS_PROMPTS[f]}`,
+        user,
+        log,
+        signal,
+        isLoopback(endpoint),
+      ).catch((e) => {
         if (requireAllPasses || e instanceof ModelAbstained) throw describeModelError(e, s.model);
+        focusFailed = true;
         log(`${f} pass failed: ${describeModelError(e, s.model).message}`);
         return { findings: [], summary: "", unparsed: 0 };
       }),
@@ -415,7 +494,10 @@ export async function review(
   const eligible = passes
     .flatMap((r) => r.findings)
     .filter((f) => norms.categories[f.category] !== false);
-  const findings = dedupeFindings(checkEvidence(eligible, files));
+  const grounded = checkEvidence(eligible, files);
+  const incomplete =
+    focusFailed || grounded.length < eligible.length || passes.some((r) => r.unparsed > 0);
+  const findings = dedupeFindings(grounded);
   if (!findings.length && (eligible.length || passes.some((r) => r.unparsed > 0))) {
     throw Error(
       "Reviewer proposed findings but none could be verified against the diff. Review inconclusive.",
@@ -424,5 +506,6 @@ export async function review(
   return {
     findings: findings.map((finding) => ({ ...finding, id: findingId(finding) })),
     summary: general.summary,
+    ...(incomplete ? { incomplete: true } : {}),
   };
 }

@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   errors: [] as number[],
   calls: 0,
   timeout: 0,
+  format: "",
   finishReason: "stop",
   refusal: "",
   messages: [] as { role: string; content: string }[],
@@ -24,20 +25,26 @@ vi.mock("openai", () => ({
     }
     chat = {
       completions: {
-        create: vi.fn(async (req: { messages: { role: string; content: string }[] }) => {
-          h.messages = req.messages;
-          h.calls++;
-          if (h.errors.length) {
-            const status = h.errors.shift()!;
-            throw Object.assign(new Error(`${status} status code`), { status });
-          }
-          const c = h.queue.length ? h.queue.shift()! : h.content;
-          return {
-            choices: [
-              { finish_reason: h.finishReason, message: { content: c, refusal: h.refusal } },
-            ],
-          };
-        }),
+        create: vi.fn(
+          async (req: {
+            response_format?: { type: string };
+            messages: { role: string; content: string }[];
+          }) => {
+            h.messages = req.messages;
+            h.format = req.response_format?.type ?? "";
+            h.calls++;
+            if (h.errors.length) {
+              const status = h.errors.shift()!;
+              throw Object.assign(new Error(`${status} status code`), { status });
+            }
+            const c = h.queue.length ? h.queue.shift()! : h.content;
+            return {
+              choices: [
+                { finish_reason: h.finishReason, message: { content: c, refusal: h.refusal } },
+              ],
+            };
+          },
+        ),
       },
     };
   },
@@ -87,6 +94,35 @@ afterEach(() => {
 });
 
 describe("review (hostile reviewer output)", () => {
+  it("uses a schema only for a loopback reviewer and preserves distinct nearby diagnoses", async () => {
+    const sample = (title: string, line: number) => ({
+      file: "a.ts",
+      line,
+      evidence: "calculate();",
+      category: "bug",
+      severity: "warning",
+      confidence: 0.9,
+      title,
+      comment: title,
+    });
+    h.content = JSON.stringify({
+      summary: "checked",
+      findings: [sample("Incorrect units", 1), sample("Unexpected call count", 2)],
+    });
+    const patch = diff(["a.ts", "@@ -0,0 +1,2 @@\n+calculate();\n+calculate();"]);
+    const remote = await review(patch, ctx, norms);
+    expect(h.format).toBe("json_object");
+    expect(remote.findings).toHaveLength(2);
+    process.env.REVIEWER_BASE_URL = "http://localhost:1234/v1";
+    const local = await review(patch, ctx, norms, () => {}, undefined, true, [
+      { ...remote.findings[0], rule: "synthetic", verification: "rule-verified" },
+    ]);
+    expect(local.findings).toHaveLength(2);
+    expect(h.format).toBe("json_schema");
+    expect(JSON.parse(h.messages[1].content).verifiedObservations).toEqual([
+      { file: "a.ts", line: 1, rule: "synthetic", observation: "Incorrect units" },
+    ]);
+  });
   it.each(["declined", "length", "content_filter", "refusal"])(
     "rejects a %s answer even with valid empty JSON",
     async (kind) => {

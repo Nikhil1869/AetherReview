@@ -49,6 +49,7 @@ export interface Finding {
 }
 
 export interface ReviewResult {
+  incomplete?: boolean;
   findings: Finding[];
   summary: string;
 }
