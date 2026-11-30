@@ -1,5 +1,7 @@
 # Production readiness audit
 
+**November 30 decision: release on hold.** The [candidate accuracy and verification report](./evaluation/2026-11-29/README.md) covers the frozen engine, measured defect detection, incomplete reviews and outstanding acceptance gates. The [independent evaluation protocol](./blind-evaluation.md) is ready for a custodian with a new corpus.
+
 The [November 24 P0 verification report](p0-verification.md) updates the release decision, forge acceptance, model-quality measurements and cross-platform CI evidence. The sections below preserve the original November 23 assessment.
 
 Assessment date 2026-11-23. The baseline was the supplied AetherReview source archive. It contained version 2.1.0 and no Git metadata. The public repository identifies `master` as its default branch. [AetherReview repository](https://github.com/Nikhil1869/AetherReview)

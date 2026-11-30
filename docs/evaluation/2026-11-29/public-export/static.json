@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "candidate": {
+    "bundleSha256": "18d79e15a1cf0dff4b69d76031dcf8466b14c2549b7d382ed22f6a0ea0a98da9",
+    "lockSha256": "2b60a4065acd92636e3adc049f22ec935291f1ae2193a4a56a9faaa3c937df98",
+    "node": "v24.16.0",
+    "revision": "28dfbdacb7656f903bed7dfd02679cc4de7985b2"
+  },
+  "analysis": "static",
+  "inference": null
+}

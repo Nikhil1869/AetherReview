@@ -1,0 +1,17 @@
+{
+  "hybrid/6": {
+    "samples": 498,
+    "combinedPeakBytes": 2848161792,
+    "peakMachineUsedBytes": 13471223808
+  },
+  "static/6": {
+    "samples": 56,
+    "combinedPeakBytes": 107302912,
+    "peakMachineUsedBytes": 14998749184
+  },
+  "static/1": {
+    "samples": 265,
+    "combinedPeakBytes": 110440448,
+    "peakMachineUsedBytes": 15109296128
+  }
+}

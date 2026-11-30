@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "public-positive",
+      "files": [
+        { "path": "sample.js", "before": null, "after": "function f(a, a) { return a; }\n" }
+      ]
+    },
+    {
+      "id": "public-control",
+      "files": [
+        { "path": "sample.js", "before": null, "after": "function f(a, b) { return a + b; }\n" }
+      ]
+    }
+  ]
+}
