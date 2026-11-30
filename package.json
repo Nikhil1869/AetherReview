@@ -15,7 +15,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm test"
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm test",
+    "build:snapshot": "tsup --config tsup.snapshot.config.ts"
   },
   "keywords": [
     "code-review",
