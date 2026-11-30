@@ -98,7 +98,12 @@ try {
         ],
         {
           cwd,
-          env: { ...env, AETHER_EVAL_RESOURCE: usage, AETHER_EVAL_CAPTURE: raw },
+          env: {
+            ...env,
+            AETHER_EVAL_RESOURCE: usage,
+            AETHER_EVAL_CAPTURE: raw,
+            AETHER_EVAL_ATTEMPTS: join(cwd, "calls.jsonl"),
+          },
           timeout: 240000,
           maxBuffer: 2 ** 20,
         },
@@ -128,6 +133,14 @@ try {
         stats,
         findings: result.result?.findings,
         proposals,
+        attempts: await readFile(join(cwd, "calls.jsonl"), "utf8").then(
+          (s) =>
+            s
+              .trim()
+              .split("\n")
+              .map((x) => JSON.parse(x)),
+          () => [],
+        ),
         message: result.message,
       }),
     );

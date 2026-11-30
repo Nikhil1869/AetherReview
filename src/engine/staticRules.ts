@@ -42,22 +42,49 @@ const comparisons = new Set([
   ts.SyntaxKind.GreaterThanEqualsToken,
 ]);
 
-function jumps(statement: ts.Statement, depth = 0): boolean {
-  if (depth > 16) return false;
-  if (
-    ts.isReturnStatement(statement) ||
-    ts.isThrowStatement(statement) ||
-    ts.isBreakStatement(statement) ||
-    ts.isContinueStatement(statement)
-  )
-    return true;
-  if (ts.isBlock(statement)) return statement.statements.some((s) => jumps(s, depth + 1));
-  return (
-    ts.isIfStatement(statement) &&
-    !!statement.elseStatement &&
-    jumps(statement.thenStatement, depth + 1) &&
-    jumps(statement.elseStatement, depth + 1)
-  );
+// Possible completions of one statement. Unknown constructs retain normal flow.
+// Jumps have no tracked label, so crossing a loop conservatively allows exit.
+const Normal = 1,
+  Returned = 2,
+  Thrown = 4,
+  Jump = 8;
+const Unknown = Normal | Returned | Thrown | Jump;
+function completions(statement: ts.Statement, depth = 0): number {
+  if (depth > 16) return Unknown;
+  const child = (s: ts.Statement) => completions(s, depth + 1);
+  if (ts.isReturnStatement(statement)) return Returned | (statement.expression ? Thrown : 0);
+  if (ts.isThrowStatement(statement)) return Thrown;
+  if (ts.isBreakStatement(statement) || ts.isContinueStatement(statement)) return Jump;
+  if (ts.isBlock(statement)) {
+    let paths = Normal;
+    for (const item of statement.statements) {
+      if (!(paths & Normal)) break;
+      paths = (paths & ~Normal) | child(item);
+    }
+    return paths;
+  }
+  if (ts.isIfStatement(statement))
+    return (
+      Thrown |
+      child(statement.thenStatement) |
+      (statement.elseStatement ? child(statement.elseStatement) : Normal)
+    );
+  if (ts.isTryStatement(statement)) {
+    let paths = child(statement.tryBlock);
+    if (statement.catchClause && paths & Thrown)
+      paths = (paths & ~Thrown) | child(statement.catchClause.block);
+    if (!statement.finallyBlock) return paths;
+    const cleanup = child(statement.finallyBlock);
+    return (cleanup & ~Normal) | (cleanup & Normal ? paths : 0);
+  }
+  if (ts.isDoStatement(statement)) {
+    const body = child(statement.statement);
+    return (body & (Returned | Thrown)) | (body & (Normal | Jump) ? Normal | Thrown : 0);
+  }
+  if (ts.isExpressionStatement(statement) || ts.isVariableStatement(statement))
+    return Normal | Thrown;
+  if (ts.isEmptyStatement(statement) || ts.isFunctionDeclaration(statement)) return Normal;
+  return Unknown;
 }
 
 /** Each rule identifies its anchor in the full AST. The caller checks the diff. */
@@ -138,7 +165,7 @@ export function checkBehavior(node: ts.Node, program: ts.Program, emit: Emit): v
         )
       )
         break;
-      if (!exited) exited = jumps(statement);
+      if (!exited) exited = !(completions(statement) & Normal);
     }
   }
 }

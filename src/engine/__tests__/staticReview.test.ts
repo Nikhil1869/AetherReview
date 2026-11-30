@@ -17,6 +17,20 @@ function reviewSource(source: string, name = "sample.ts", body = source) {
 
 describe("isolated TypeScript parser", () => {
   it.each([
+    ["try { return 1; } finally { release(); }", true],
+    ["try { throw 1; } catch { recover(); }", false],
+    ["try { work(); } finally { return 2; }", true],
+    ["do { return read(); } while (retry);", true],
+    ["do { if (retry) break; return 3; } while (retry);", false],
+    ["try { return mayThrow(); } catch { recover(); }", false],
+    ["do { if (retry) continue; throw Error(); } while (retry);", false],
+  ] as const)("tracks normal completion through %s", async (statement, dead) => {
+    const r = await reviewSource("function readValue() {\n" + statement + "\nrecord();\n}");
+    expect(
+      r.findings.filter((f) => f.rule === "unreachable-statement").map((f) => [f.line, f.evidence]),
+    ).toEqual(dead ? [[3, "record();"]] : []);
+  });
+  it.each([
     [
       "async-promise-executor",
       "no-async-promise-executor",

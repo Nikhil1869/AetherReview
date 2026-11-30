@@ -41,6 +41,30 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("runReview", () => {
+  it("retains complete-file results and marks a mixed-language static batch as partial", async () => {
+    const fake = makeFakeForge({
+      diffs: [diff, { ...diff, newPath: "other.txt", oldPath: "other.txt" }],
+    });
+    ph.fake = fake;
+    vi.mocked(fake.getFile).mockImplementation(async (_, path) =>
+      path === "a.ts" ? "ctx\nadded\n" : null,
+    );
+    const outcome = await runReview(job(), () => {}, { analysis: "static" });
+    expect(outcome).toMatchObject({
+      status: "partial",
+      incompleteStage: "coverage",
+      omittedFiles: 1,
+      result: { findings: [] },
+    });
+    expect(fake.postStatus).not.toHaveBeenCalled();
+  });
+  it("blocks publication of a model's partially validated response", async () => {
+    const fake = makeFakeForge({ diffs: [diff] });
+    ph.fake = fake;
+    vi.mocked(review).mockResolvedValue({ findings: [], summary: "ok", incomplete: true });
+    expect((await runReview(job(), () => {}, { publish: true })).status).toBe("failed");
+    expect(fake.postStatus).not.toHaveBeenCalled();
+  });
   it("keeps a verified diagnostic when context construction fails before inference", async () => {
     const line = "const missing = count === NaN;";
     const fake = makeFakeForge({ diffs: [{ ...diff, diff: "@@ -0,0 +1 @@\n+" + line }] });
