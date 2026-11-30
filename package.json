@@ -3,7 +3,7 @@
   "version": "2.1.0",
   "description": "Local-first AI code reviews for Git changes, GitHub PRs, and GitLab MRs",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/evaluation/blind.test.mjs",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "typecheck": "tsc --noEmit",

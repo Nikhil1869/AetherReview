@@ -1,5 +1,6 @@
 # AetherReview — Documentation
 
+- [Independent blind evaluation protocol](./blind-evaluation.md)
 - [CLI reference](./cli-reference.md)
 - [Parser and hybrid accuracy candidate](./evaluation/2026-11-26-candidate/README.md)
 - [November 26 release decision, benchmark and raw evidence](./evaluation/2026-11-26/README.md)
