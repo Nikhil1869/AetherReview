@@ -1,5 +1,6 @@
 // Windows working-set sampler; pass the PID of the freshly started loopback model.
 import assert from "node:assert/strict";
+import { setInterval, clearInterval } from "node:timers";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir, freemem, totalmem } from "node:os";
