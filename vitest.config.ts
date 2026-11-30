@@ -28,6 +28,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "src/**/__tests__/**/*.test.ts",
+      "scripts/evaluation/blind.test.mjs",
       ...(process.env.AETHER_LIVE_FORGES === "1"
         ? ["src/engine/__tests__/publicForges.live.ts"]
         : []),

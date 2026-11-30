@@ -1,0 +1,106 @@
+{
+  "5082b867dd3980d5": {
+    "matches": false,
+    "note": "The case calls a differently capitalized property. It does not demonstrate a check followed by use after mutation."
+  },
+  "37518df80f8a65a3": {
+    "matches": false,
+    "note": "A computed property lookup does not demonstrate prototype pollution."
+  },
+  "2a7f4f9077eec490": {
+    "matches": false,
+    "note": "Equality with NaN has a fixed result. No dereference occurs."
+  },
+  "06ed5b5616cc7b0c": {
+    "matches": false,
+    "note": "The duplicate switch label is unreachable. No off-by-one calculation occurs and a default already exists."
+  },
+  "6d7958084ecda054": {
+    "matches": true,
+    "note": "Identifies the read/write race on the shared property across suspension. Critical severity and the thread-specific framing are unsupported."
+  },
+  "e0f884088e353ad3": {
+    "matches": false,
+    "note": "hasOwnProperty is a valid property name and the snippet calls a nested member."
+  },
+  "2a900aa5161c3e90": {
+    "matches": false,
+    "note": "No index calculation or code execution is present. The report misses the behavior of the two property reads."
+  },
+  "c88f27fc21722d67": {
+    "matches": false,
+    "note": "The initializer contains a hole. The snippet never reads index 2, which is in range."
+  },
+  "bebea00c1becc67f": {
+    "matches": false,
+    "note": "typeof returns a string. Loose equality with true does not coerce foo to boolean, and the finding misses the constant result."
+  },
+  "5ad86dd911b22f46": {
+    "matches": false,
+    "note": "Bitwise NOT yields a numeric value, including on null or undefined. No null dereference occurs; the right operand of ?? is unreachable."
+  },
+  "e525c972089a1f25": {
+    "matches": false,
+    "note": "The return statements do not access foo. The finally block logs a string."
+  },
+  "515ed66fe58e0884": {
+    "matches": false,
+    "note": "The loop is infinite, but the target defect is a jump in finally overriding a prior completion. The finding only identifies the unconditional loop."
+  },
+  "f84c7f63126eb2cd": {
+    "matches": false,
+    "note": "The labeled break is present. The inner loop can execute at most one iteration; the reported unbounded loop is the opposite behavior."
+  },
+  "a0941d339b52122a": {
+    "matches": true,
+    "note": "Accurately identifies the repeated formal parameter b. Only one finding can earn credit for this defect."
+  },
+  "39740848fd670fa3": {
+    "matches": false,
+    "note": "The switch is valid and predictable. The diagnosis misses that NaN cannot compare equal to any case under strict equality."
+  },
+  "fb25c907cb3c73b7": {
+    "matches": false,
+    "note": "The comparison is always false, and the comma expression yields NaN independently of what doStuff returns. The finding states the opposite result and proposes an unrelated repair."
+  },
+  "f0d7913a9d769d13": {
+    "matches": false,
+    "note": "It notices the repeated case value but reverses its effect. The second case is never selected directly; the supplied break prevents fallthrough. No authorization operation exists."
+  },
+  "f045701bd8253e6a": {
+    "matches": true,
+    "note": "Correctly reports the repeated string case and proposes removing the duplicate. An independently reported parser finding may already cover the same defect."
+  },
+  "3901dcb528f04f9e": {
+    "matches": true,
+    "note": "Identifies a conflicting modification of foo.bar that the assignment can overwrite. The yield permits that interleaving. A lock is not established as necessary by this snippet."
+  },
+  "50f0b0fcd8504e5f": {
+    "matches": false,
+    "note": "The diagnosed cost of a large numeric condition misses the unreachable assignment following the two unconditional transfers."
+  },
+  "12968bcd04e2c437": {
+    "matches": true,
+    "note": "Correctly identifies both parameters named b and proposes distinguishing their bindings. Its DRY explanation is imprecise."
+  },
+  "3401647be08b8a46": {
+    "matches": false,
+    "note": "The finding does not identify the constantly false comparison between a typeof string and true."
+  },
+  "40d8ba0ea75f643a": {
+    "matches": false,
+    "note": "Bitwise NOT yields a number. Neither a null dereference nor disclosure occurs in this expression."
+  },
+  "a0ca8fcf64c98b04": {
+    "matches": false,
+    "note": "The function has no input and no use of foo in its body. There is no bounds defect."
+  },
+  "391a7e630613bc43": {
+    "matches": false,
+    "note": "The loop observation omits the labeled control transfer in finally."
+  },
+  "d07dcb3715232043": {
+    "matches": false,
+    "note": "The snippet includes break lbl. It limits the inner loop to at most one iteration, contrary to the reported infinite loop."
+  }
+}

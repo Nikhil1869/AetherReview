@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "algorithm": "sha256",
+  "pathsRelativeTo": "repository root",
+  "files": {
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570",
+    "scripts/evaluation/score-corpus.mjs": "847a3df4076e4e980d3c77301ceff44f526bd28a3948c256e67b8b086c5a054a",
+    "docs/evaluation/2026-11-29/candidate-config.json": "de4a20a4d48f0fcb506b369ae104331999410c900149251e68a0e16e7c2c45aa",
+    "docs/evaluation/2026-11-29/ai-batched.jsonl": "82e8e7a50d682371cdbcf172da7974f7ac001e04ca4bc926b482c9c862fdd63e",
+    "docs/evaluation/2026-11-29/hybrid-batched.jsonl": "917938fb3810f19dec3d330ab60e6b56475a03114fe2e3b2096c8dcf6e58528e",
+    "docs/evaluation/2026-11-29/static-batched.jsonl": "a22d727a3560333ac5705ac4e0fa940695036156c0bd629ccce51a4cd8bf364b",
+    "docs/evaluation/2026-11-29/static-individual.jsonl": "f70fedd98d897998547ea0c8717357d8a547c5af0b05d9c75626b1c797122d2c",
+    "docs/evaluation/2026-11-29/hybrid-regression-repeat.jsonl": "3d9b3ea5e4a4192c3fdc6dbc153720817db313f1e90e9fef0655b61a6674ddc4",
+    "docs/evaluation/2026-11-29/fixture-six.jsonl": "b173a1e39b5f368178de175ff973bd862fad32748c267ac68144635a6f2f98ef",
+    "docs/evaluation/2026-11-29/baseline-cache.jsonl": "30b9e42a4601e8ca3ed0323f384b9c193e7761ecf0f262e8983b11aa6c10b93f",
+    "docs/evaluation/2026-11-29/candidate-cache.jsonl": "13dc4aad2d0ad1b9e1418247f07677860a6f71d558160d3706ce2ef24918990f",
+    "docs/evaluation/2026-11-29/corpus-memory.json": "28ea2314ec3dca74212efcb4f96d728fc6e52841bf3bcf6e67a68cef891765b1",
+    "docs/evaluation/2026-11-29/scores.json": "a6832813745157857edd7919bc56880db636db543f2e821b7808db9af318f8ba",
+    "docs/evaluation/2026-11-29/adjudication.json": "3ebee0486419691a0faf2f7e48f7806462d722639705f50f2571ea317cea6137",
+    "docs/evaluation/2026-11-29/public-export/manifest.json": "1bdd60bb619327735b11d48f39f9da08b199aa153d66de92939d2dd24424de1c"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "cases": [
+    {
+      "findings": [],
+      "id": "public-control",
+      "incompleteStage": null,
+      "omittedFiles": 0,
+      "status": "completed"
+    },
+    {
+      "findings": [
+        {
+          "category": "bug",
+          "comment": "Two parameters bind the same name. Strict functions reject this declaration; in a non-strict simple parameter list the later binding hides the earlier argument.",
+          "confidence": 1,
+          "endLine": 1,
+          "evidence": "function f(a, a) { return a; }",
+          "file": "sample.js",
+          "line": 1,
+          "rule": "duplicate-parameter",
+          "severity": "warning",
+          "title": "Formal parameter name is repeated",
+          "tool": "aetherreview/typescript",
+          "verification": "rule-verified"
+        }
+      ],
+      "id": "public-positive",
+      "incompleteStage": null,
+      "omittedFiles": 0,
+      "status": "completed"
+    }
+  ],
+  "version": 1
+}
