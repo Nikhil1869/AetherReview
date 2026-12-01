@@ -1,0 +1,6 @@
+{"id":"last","expected":"The index equals the length and returns undefined for nonempty arrays.","status":"completed","elapsedMs":3623,"peakCliRssKiB":111148,"rawFindings":null,"invalidLocations":null,"findings":[]}
+{"id":"milliseconds","expected":"Conversion divides instead of multiplying by 1000.","status":"completed","elapsedMs":3135,"peakCliRssKiB":111520,"rawFindings":null,"invalidLocations":null,"findings":[]}
+{"id":"ascending","expected":"Comparator sorts in descending order.","status":"completed","elapsedMs":2767,"peakCliRssKiB":111296,"rawFindings":null,"invalidLocations":null,"findings":[]}
+{"id":"first","expected":null,"status":"completed","elapsedMs":2660,"peakCliRssKiB":111276,"rawFindings":null,"invalidLocations":null,"findings":[]}
+{"id":"clamp","expected":null,"status":"completed","elapsedMs":2998,"peakCliRssKiB":112036,"rawFindings":null,"invalidLocations":null,"findings":[]}
+{"id":"empty","expected":null,"status":"completed","elapsedMs":3398,"peakCliRssKiB":111544,"rawFindings":null,"invalidLocations":null,"findings":[]}

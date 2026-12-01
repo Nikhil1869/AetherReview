@@ -1,0 +1,51 @@
+[
+  {
+    "id": "last",
+    "findings": [
+      {
+        "findingSha256": "c517f7c57a016b596944863127ed04c5b93b595bf2c438f0575ae6eae1628dde",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "milliseconds",
+    "findings": [
+      {
+        "findingSha256": "f6e31ca0c9d4e9c05e32b09393ed1b52a910d63c00ff80ada685910db8cf0559",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "id": "ascending",
+    "findings": [
+      {
+        "findingSha256": "53ecb8b7f716572140c7ee64a194538ef80ad51db1089a3fe23a51c06aca1802",
+        "matches": true
+      }
+    ]
+  },
+  {
+    "id": "first",
+    "findings": [
+      {
+        "findingSha256": "d8ce0e91625c60ec4691617884c86c3ae2b2930d3cfececc5fe46386fdf834c4",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "clamp",
+    "findings": [
+      {
+        "findingSha256": "2407983fd9a5610f64c0c5993b222cc822f7e275885386a3f4b2ea10ec0854f1",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "empty",
+    "findings": []
+  }
+]

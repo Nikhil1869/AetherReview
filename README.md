@@ -19,6 +19,8 @@ aetherreview --version
 
 ## Review local changes
 
+For an offline prerequisite check, run `aetherreview doctor --static` from the candidate checkout after installing its packed CLI. The [CLI reference](docs/cli-reference.md) includes an interactive preview, report exports and optional local MCP Forge metadata.
+
 To try the parser immediately, run `aetherreview review --staged --analysis static` in a Git checkout. For semantic review, start a local OpenAI-compatible model server and select an installed model. The following example uses the Ollama model evaluated on this branch.
 
 ```bash
@@ -44,7 +46,7 @@ Add `--publish` to authorize inline comments, the summary, and status or label u
 
 - [CLI reference](docs/cli-reference.md) covers Git targets, reports, quality gates, and exit codes.
 - [Configuration](docs/configuration.md) covers local and hosted endpoints, credentials, and norms.
-- [Release decision and benchmark](docs/evaluation/2026-11-26/README.md) records the held-out results, model limitations and outstanding gates.
+- [Multi-file verification and release decision](docs/multi-file-cli-milestone-report.md) records the Windows checks, local-model scores, public regression misses and outstanding release gates. The multi-file candidate is available in the local development checkout.
 - [Architecture](docs/architecture.md) and [engine reference](docs/engine-reference.md) describe the review pipeline.
 - [Security policy](SECURITY.md) describes where data goes and how to report vulnerabilities.
 - [Contributing](CONTRIBUTING.md) and the [release audit](docs/production-audit.md) cover verification and remaining release work.

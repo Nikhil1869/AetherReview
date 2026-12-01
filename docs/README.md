@@ -1,5 +1,6 @@
 # AetherReview — Documentation
 
+- [December 1 multi-file analysis and local verification](./multi-file-cli-milestone-report.md)
 - [November 30 detection accuracy, verification and release decision](./evaluation/2026-11-29/README.md)
 - [Independent blind evaluation protocol](./blind-evaluation.md)
 - [CLI reference](./cli-reference.md)

@@ -1,0 +1,26 @@
+{
+  "encoding": "SHA-256 of file bytes; corpus path is relative to repository root",
+  "files": {
+    "static-batched.jsonl": "31a34d272871ccea56780082f01774217a18e02481ff4e95ecc99db1b7dbf97e",
+    "static-individual.jsonl": "30e64a1029097533ae66ba743afc08b912e63329a88d52a62d64ede0a6e2a8fc",
+    "adjudication.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "scores.json": "21993e3a5684be965b33b1e2ffdb4acb8c67c8609873066a35fb356368f0158f",
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570",
+    "scripts/evaluation/cases.json": "49adc50a4906e3ec941280505fb9d8b59ec0f9c0ee2f9143d07e755fbbeb556a",
+    "six/fixture-judgments.json": "e1ac176edd8f859d4bdad1ecb03c1886dadc515bce3768bb9a221eb92db03acf",
+    "six/fixture.jsonl": "4f324e08b76d78c16b2717d1a9478348e782e3b1f29e0ef1ed3a760a19a27717",
+    "six/hybrid-before-export-fix.jsonl": "1188878442ff2b38cdaad3fccef454b324370be469acb55b6203d15e31da6ca9",
+    "six/llama-ai-judgments.json": "fc6c063a705db9e6bf8b9d977668bb0fb5e755dcf4a82fa5053c7e330bc34184",
+    "six/llama-ai.jsonl": "d0bd5be1ec6a0a94797bfcc1d5f98185689930f63536d076db9d29ea10d21606",
+    "six/llama-hybrid-judgments.json": "fc6c063a705db9e6bf8b9d977668bb0fb5e755dcf4a82fa5053c7e330bc34184",
+    "six/llama-hybrid.jsonl": "92d9830a5b80c2964ffa6b595e23ff45f3050aab7fa4e613ac01f23ed497620d",
+    "six/ollama-ai-judgments.json": "85b492aaae5c4cc40272336debd0e41ee46c4bc0160f56969b1a934d57e8b3ad",
+    "six/ollama-ai.jsonl": "bd59f02f26d00a191f0b4e83721dd0570b28b573aadbc8d106bd543f6a3b5c36",
+    "six/scores.json": "e7347a532f1e4bf1c0f5863d1caf277326952c8bda656c435ee3b4ae61a12649",
+    "six/static-judgments.json": "85b492aaae5c4cc40272336debd0e41ee46c4bc0160f56969b1a934d57e8b3ad",
+    "six/static.jsonl": "cf6d583253f66f2860a47a54f5b990417437f148317e116d4607a94f8fa815f8"
+  },
+  "staticCandidate": "a9f47d34b17835c87e39c1e60afa62b67aaef69d",
+  "evaluationHarness": "318e78b45ed6f45edbd229e63b3676bca681fc47",
+  "workerSha256": "50cd033130815f221b1043627889977c5c81e044a114845e9854874e9aab3041"
+}

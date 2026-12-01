@@ -66,3 +66,21 @@ Terminal output is the default. Use `--quiet` for a terminal summary or `--verbo
 | 130  | Interrupted with Ctrl+C                                                                    |
 
 Treat the results as review leads. Matching evidence verifies a source location. The model's explanation and suggested fix still need engineering judgment.
+
+## Local static and MCP Forge previews
+
+```sh
+aetherreview doctor --static
+aetherreview config
+aetherreview review --mode static
+aetherreview review --staged --mode static --interactive
+aetherreview review --base BASE_SHA --head HEAD_SHA --mode static --format json
+aetherreview review --base BASE_SHA --head HEAD_SHA --mode static --format markdown
+aetherreview review --base BASE_SHA --head HEAD_SHA --mode static --format sarif
+```
+
+`ui` opens the existing dashboard. The findings browser supports arrow keys or j/k to select a finding, / to search by path, title or rule, Enter to finish editing the query and q to exit. Running `doctor --static` checks Git availability in the repository, settings directory access and stdout locally. The existing `doctor` command additionally probes the configured model list. `--mode` is an alias for `--analysis`. Use explicit static mode for an offline review on a machine with a model configured.
+
+To enrich a local review, set `AETHER_FORGE_SERVER` to the absolute path of a trusted installed MCP Forge `src/index.mjs` outside the inspected repository and `AETHER_FORGE_ROOT` to its approved Git root. The CLI starts a local stdio child, allowlists that root and invokes the repository listing tool. Keep control of the installed code and its dependencies. The adapter asks for at most 120 entries to depth five and retains up to 12 related paths. Working-tree metadata may differ from the selected commit. For loopback inference, unique relevant paths can supplement the normal context notes. This adapter reads no source contents from Forge and grants no analysis or publication permissions.
+
+A local preview reports whether optional Forge metadata was available. Disconnection, an incompatible server or an invalid response leaves the direct review engine available. The JSON coverage fields include selected files after exclusions, supported file count, static analysis count when applicable, unsupported/deleted paths, mode, elapsed time and gate eligibility. The report distinguishes partial analysis from an empty completed result. Failed or skipped requests have a diagnostic message. `--fail-on` retains its existing CLI semantics. Future automated checks need the stronger [PR validation contract](github-actions-design.md).
