@@ -29,6 +29,7 @@ export default defineConfig({
     include: [
       "src/**/__tests__/**/*.test.ts",
       "scripts/evaluation/blind.test.mjs",
+      "scripts/evaluation/run.test.mjs",
       ...(process.env.AETHER_LIVE_FORGES === "1"
         ? ["src/engine/__tests__/publicForges.live.ts"]
         : []),

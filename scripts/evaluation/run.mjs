@@ -11,10 +11,14 @@ import { createServer } from "node:http";
 
 const cases = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8"));
 const fixture = process.argv.includes("--fixture");
+const mode = process.argv.find((arg) => arg.startsWith("--mode="))?.slice("--mode=".length);
+if (mode !== undefined && !["static", "ai", "hybrid"].includes(mode))
+  throw Error("Select --mode=static, ai or hybrid.");
+const requiresModel = !fixture && mode !== "static";
 const endpoint = process.env.REVIEWER_BASE_URL;
-if (!fixture && (!endpoint || !process.env.REVIEWER_MODEL))
+if (requiresModel && (!endpoint || !process.env.REVIEWER_MODEL))
   throw Error("Set REVIEWER_BASE_URL and REVIEWER_MODEL explicitly.");
-if (!fixture) {
+if (requiresModel) {
   const url = new URL(endpoint);
   if (
     !["127.0.0.1", "[::1]", "localhost"].includes(url.hostname) ||
@@ -28,6 +32,7 @@ if (!fixture) {
 const root = mkdtempSync(join(tmpdir(), "aether-quality-"));
 const cli =
   process.env.AETHER_EVAL_CLI ?? fileURLToPath(new URL("../../dist/cli.js", import.meta.url));
+const resource = new URL("./resource-usage.mjs", import.meta.url).href;
 const capture = fileURLToPath(new URL("./capture.mjs", import.meta.url));
 const { promisify } = await import("node:util");
 const run = promisify(execFile);
@@ -86,10 +91,12 @@ try {
     put(newLine);
     git("add", "sample.js");
     const locations = join(root, id + ".json");
+    const usage = join(root, id + ".usage.json");
     const env = {
       ...process.env,
       AETHERREVIEW_HOME: join(root, "settings"),
       AETHER_EVAL_CAPTURE: locations,
+      AETHER_EVAL_RESOURCE: usage,
       REVIEWER_PASSES: "1",
       REVIEWER_MODEL: fixture ? "fixture" : process.env.REVIEWER_MODEL,
       REVIEWER_BASE_URL: server ? "http://127.0.0.1:" + server.address().port + "/v1" : endpoint,
@@ -99,42 +106,53 @@ try {
     const readRaw = () =>
       existsSync(locations) ? JSON.parse(readFileSync(locations, "utf8")) : null;
     const metrics = (raw) => ({
+      peakCliRssKiB: existsSync(usage) ? JSON.parse(readFileSync(usage, "utf8")).peakRssKiB : null,
       rawFindings: raw?.length ?? null,
       invalidLocations:
         raw?.filter((f) => f?.file !== "sample.js" || Number(f?.line) !== 2).length ?? null,
       raw: process.argv.includes("--diagnose") ? raw : undefined,
     });
     const started = performance.now();
+    let stdout;
     try {
-      const { stdout } = await run(
+      ({ stdout } = await run(
         process.execPath,
-        ["--import", pathToFileURL(capture).href, cli, "review", "--staged", "--json"],
+        [
+          "--import",
+          resource,
+          "--import",
+          pathToFileURL(capture).href,
+          cli,
+          "review",
+          "--staged",
+          ...(mode ? ["--analysis", mode] : []),
+          "--json",
+        ],
         { cwd, env, timeout: 210000 },
-      );
-      const report = JSON.parse(stdout);
-      console.log(
-        JSON.stringify({
-          id,
-          expected,
-          status: report.status,
-          elapsedMs: Math.round(performance.now() - started),
-          ...metrics(readRaw()),
-          findings: report.result.findings,
-        }),
-      );
+      ));
     } catch (error) {
-      console.log(
-        JSON.stringify({
-          id,
-          expected,
-          status: "failed",
-          elapsedMs: Math.round(performance.now() - started),
-          ...metrics(readRaw()),
-          message: error.stdout ? JSON.parse(error.stdout).message : "Evaluation failed",
-        }),
-      );
+      stdout = error.stdout;
       process.exitCode = 1;
     }
+    let report;
+    try {
+      report = JSON.parse(stdout);
+    } catch {
+      report = { status: "failed", message: "CLI exited without a JSON verdict." };
+      process.exitCode = 1;
+    }
+    console.log(
+      JSON.stringify({
+        id,
+        expected,
+        status: report.status,
+        incompleteStage: report.incompleteStage,
+        elapsedMs: Math.round(performance.now() - started),
+        ...metrics(readRaw()),
+        findings: report.result?.findings,
+        message: report.message,
+      }),
+    );
   }
 } finally {
   server?.close();
