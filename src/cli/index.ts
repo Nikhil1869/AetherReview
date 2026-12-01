@@ -15,7 +15,13 @@ import {
 import { runReview, type ReviewTarget } from "../engine/pipeline.js";
 import { parsePrLink, validProjectId } from "../engine/prLink.js";
 import { diagnoseReviewer } from "../engine/providers.js";
-import { meetsGate, renderMarkdown, renderSarif, renderRdjson } from "../engine/report.js";
+import {
+  coverageText,
+  meetsGate,
+  renderMarkdown,
+  renderSarif,
+  renderRdjson,
+} from "../engine/report.js";
 import type { Severity } from "../engine/types.js";
 
 interface ReviewCliOptions {
@@ -25,6 +31,8 @@ interface ReviewCliOptions {
   publish?: boolean;
   json?: boolean;
   format?: "terminal" | "json" | "markdown" | "sarif" | "rdjson";
+  interactive?: boolean;
+  mode?: "static" | "ai" | "hybrid";
   analysis?: "ai" | "static" | "hybrid";
   failOn?: Severity;
   verbose?: boolean;
@@ -58,6 +66,8 @@ program
       "analysis engine (defaults to static when no reviewer is configured)",
     ).choices(["static", "ai", "hybrid"]),
   )
+  .addOption(new Option("--mode <mode>", "analysis engine").choices(["static", "ai", "hybrid"]))
+  .option("--interactive", "browse local preview findings in the terminal")
   .option("--json", "write the review outcome as JSON")
   .addOption(
     new Option("--format <format>", "report format").choices([
@@ -78,6 +88,13 @@ program
   .option("--verbose", "write progress to stderr")
   .option("--quiet", "omit finding details from terminal output")
   .action(async (link: string | undefined, opts: ReviewCliOptions) => {
+    if (
+      opts.interactive &&
+      (!process.stdin.isTTY || !process.stdout.isTTY || opts.json || opts.format || opts.publish)
+    )
+      throw Error("Interactive findings require a TTY and a terminal preview.");
+    if (opts.analysis && opts.mode && opts.analysis !== opts.mode)
+      throw Error("Conflicting analysis modes.");
     const flagTarget = opts.forge || opts.repo || opts.pr;
     if (link && flagTarget) throw new Error("Use a PR/MR link or target flags for a review.");
     const localFlags =
@@ -143,7 +160,7 @@ program
     }
 
     const settings = reviewerSettings();
-    const analysis = opts.analysis ?? (reviewerConfigured() ? "ai" : "static");
+    const analysis = opts.analysis ?? opts.mode ?? (reviewerConfigured() ? "ai" : "static");
     const endpoint = parseReviewerEndpoint(settings.baseUrl);
     if (analysis !== "static" && endpoint)
       console.error(`Reviewer endpoint for repository content: ${endpoint.origin}`);
@@ -164,6 +181,11 @@ program
     )
       process.exitCode = 2;
     if (outcome.status === "partial" && format === "rdjson") console.error(outcome.result.summary);
+    if (opts.interactive && "result" in outcome) {
+      const { browseFindings } = await import("../tui/LocalFindings.js");
+      await browseFindings(outcome);
+      return;
+    }
     if (format === "json") console.log(JSON.stringify({ schemaVersion: 1, ...outcome }));
     else if (format === "sarif") console.log(JSON.stringify(renderSarif(outcome), null, 2));
     else if (format === "rdjson") console.log(JSON.stringify(renderRdjson(outcome)));
@@ -172,6 +194,9 @@ program
     else {
       console.log(`${opts.publish ? "Published" : "Preview"} · ${outcome.headSha.slice(0, 12)}`);
       console.log(outcome.result.summary);
+      if (outcome.coverage)
+        for (const line of coverageText(outcome.coverage))
+          console.log(stripVTControlCharacters(line));
       if (outcome.omittedFiles)
         console.log(`${outcome.omittedFiles} changed file(s) unavailable or over budget.`);
       for (const finding of opts.quiet ? [] : outcome.result.findings) {
@@ -208,8 +233,36 @@ program
 
 program
   .command("doctor")
-  .description("Check the configured reviewer's model endpoint without sending code")
-  .action(async () => {
+  .description("Check Git, local settings and optional reviewer connectivity")
+  .option("--static", "check local static review prerequisites offline")
+  .action(async (opts: { static?: boolean }) => {
+    console.log(
+      `Node ${process.version} · static parser supports JS/JSX/TS/TSX and module variants`,
+    );
+    console.log(
+      `Forge context: ${process.env.AETHER_FORGE_SERVER && process.env.AETHER_FORGE_ROOT ? "configured" : "off"}`,
+    );
+    const { localDiagnostics } = await import("../engine/localGit.js");
+    const git = await localDiagnostics(process.cwd());
+    console.log(git);
+    const { access } = await import("node:fs/promises");
+    const { constants } = await import("node:fs");
+    const settingsReadable = await access(HOME, constants.R_OK).then(
+      () => "readable",
+      (error: NodeJS.ErrnoException) => (error.code === "ENOENT" ? "using defaults" : "unreadable"),
+    );
+    console.log(
+      `Settings directory: ${settingsReadable} · output stream: ${process.stdout.writable ? "writable" : "unavailable"}`,
+    );
+    if (opts.static) {
+      if (
+        git.startsWith("Local Git snapshot unavailable") ||
+        settingsReadable === "unreadable" ||
+        !process.stdout.writable
+      )
+        process.exitCode = 1;
+      return;
+    }
     const diagnostic = await diagnoseReviewer();
     console.log(diagnostic.message);
     if (!diagnostic.ok) process.exitCode = 1;
@@ -237,8 +290,25 @@ program
     console.log("✓ All config wiped. Run `aetherreview` to set up again.");
   });
 
-// default: TUI
-program.action(async () => {
+program
+  .command("config")
+  .description("Show effective non-secret review settings")
+  .action(() => {
+    console.log(
+      JSON.stringify(
+        {
+          defaultAnalysis: reviewerConfigured() ? "ai" : "static",
+          forgeContextConfigured: !!(
+            process.env.AETHER_FORGE_SERVER && process.env.AETHER_FORGE_ROOT
+          ),
+          localStatic: true,
+        },
+        null,
+        2,
+      ),
+    );
+  });
+async function openDashboard() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error(
       "The dashboard needs an interactive terminal. Run aetherreview --help for CLI commands.",
@@ -248,7 +318,9 @@ program.action(async () => {
   const { render } = await import("ink");
   const { App } = await import("../tui/App.js");
   render(React.createElement(App));
-});
+}
+program.command("ui").description("Open the interactive dashboard").action(openDashboard);
+program.action(openDashboard);
 
 program.parseAsync().catch((e) => {
   console.error(e instanceof Error ? e.message : e);

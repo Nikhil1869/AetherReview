@@ -42,6 +42,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build restricted snapshot artifact
+        run: npm run build:snapshot
+
       - name: Test
         run: npm test
 

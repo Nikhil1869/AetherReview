@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@noble/hashes": "1.8.0",
     "@types/node": "^25.9.1",
     "@types/react": "^19.2.16",
     "@vitest/coverage-v8": "4.1.12",

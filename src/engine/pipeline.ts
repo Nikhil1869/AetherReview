@@ -1,12 +1,12 @@
 /** Core review loop: superseding check, lock, context bundle, LLM call, post. */
 
 import { buildContext } from "./bundler.js";
-import { reviewLimits } from "./config.js";
+import { reviewLimits, reviewerSettings, parseReviewerEndpoint, isLoopback } from "./config.js";
 import { newSideLines, reviewDiff } from "./diff.js";
 import { describeError, getForgeClient, getRestForgeClient, type ForgeClient } from "./forge.js";
 import { branchHead, compareDiffs } from "./forgeCommits.js";
 import { readLocalChanges, type LocalTarget } from "./localGit.js";
-import { applyExcludes, loadNorms } from "./norms.js";
+import { applyExcludes, isExcluded, loadNorms } from "./norms.js";
 import { finalize, finalizeCommit } from "./poster.js";
 import { withPublicationAudit } from "./publicationAudit.js";
 import { review } from "./reviewer.js";
@@ -32,7 +32,9 @@ async function analyzeChange(
   log: Logger,
   options: ReviewOptions,
   omitted: number,
+  forgeContext?: import("./forgeContext.js").ForgeContext,
 ) {
+  const started = Date.now();
   const mode = options.analysis ?? "ai";
   const mechanical =
     mode === "ai"
@@ -53,6 +55,14 @@ async function analyzeChange(
     let stage: "context" | "model" = "context";
     try {
       const context = await buildContext(source, project, revision, diff.files, norms, log);
+      if (forgeContext?.status === "available") {
+        const endpoint = parseReviewerEndpoint(reviewerSettings().baseUrl);
+        const extra = forgeContext.paths.filter((p) => !context.files.some((f) => f.path === p));
+        if (endpoint && isLoopback(endpoint) && extra.length)
+          context.notes.push(
+            "Related working-tree paths from MCP Forge (metadata only): " + JSON.stringify(extra),
+          );
+      }
       stage = "model";
       const reviewResult = await review(
         diff,
@@ -80,18 +90,35 @@ async function analyzeChange(
     (f) => norms.categories[f.category] !== false,
   );
   const kept = acceptedFindings({ findings: [...diagnostics, ...semantic], summary: "" }, norms);
+  if (
+    !incompleteStage &&
+    diagnostics.filter((f) => f.confidence >= norms.confidenceThreshold).length > kept.length
+  )
+    incompleteStage = "coverage";
   const outcome = completedReview(
     revision,
     kept,
     omitted + (mechanical ? mechanical.total - mechanical.analyzed : 0),
   );
+  outcome.coverage = {
+    selected: diff.files.length + omitted,
+    supported: diff.files.filter((f) => /\.[cm]?[jt]sx?$/i.test(f.newPath) && !f.deletedFile)
+      .length,
+    unsupportedPaths: diff.files
+      .filter((f) => !/\.[cm]?[jt]sx?$/i.test(f.newPath) || f.deletedFile)
+      .map((f) => f.newPath),
+    staticAnalyzed: mechanical?.analyzed,
+    analysis: mode,
+    deterministicGate: mode === "static" && !outcome.omittedFiles && !incompleteStage,
+    durationMs: Date.now() - started,
+  };
   if (mechanical)
     outcome.result.summary = `${kept.length} finding(s). Static rules analyzed ${mechanical.analyzed} of ${mechanical.total} selected files.`;
   if (outcome.omittedFiles && !incompleteStage) incompleteStage = "coverage";
   if (incompleteStage) {
     outcome.result.summary +=
       incompleteStage === "coverage"
-        ? " Review incomplete: selected files were not fully analyzed."
+        ? " Review incomplete: selected coverage or diagnostics were limited."
         : incompleteStage === "context"
           ? " Model review inconclusive because context retrieval failed."
           : " Model review inconclusive.";
@@ -100,7 +127,19 @@ async function analyzeChange(
   return outcome;
 }
 
-export type ReviewOutcome =
+export interface ReviewCoverage {
+  selected: number;
+  supported: number;
+  staticAnalyzed?: number;
+  unsupportedPaths: string[];
+  baseRevision?: string;
+  repository?: string;
+  analysis: NonNullable<ReviewOptions["analysis"]>;
+  deterministicGate: boolean;
+  durationMs: number;
+  forgeContext?: import("./forgeContext.js").ForgeContext;
+}
+export type ReviewOutcome = (
   | { status: "completed"; headSha: string; result: ReviewResult; omittedFiles: number }
   | {
       status: "partial";
@@ -109,7 +148,8 @@ export type ReviewOutcome =
       omittedFiles: number;
       incompleteStage: "context" | "model" | "coverage";
     }
-  | { status: "skipped" | "failed"; message: string };
+  | { status: "skipped" | "failed"; message: string }
+) & { coverage?: ReviewCoverage };
 
 export type ReviewTarget =
   | (Omit<Job, "headSha"> & Partial<Pick<Job, "headSha">>)
@@ -155,12 +195,25 @@ async function reviewWorkingTree(
     const diff = reviewDiff(files, reviewLimits().maxDiffChars);
     if (!diff.files.length)
       return {
-        status: "skipped",
+        status: files.length ? "failed" : "skipped",
         message: files.length
           ? "No text patches available within the review budget."
           : "All changed files excluded by norms.",
       };
-    return await analyzeChange(
+    const started = Date.now();
+    const context =
+      process.env.AETHER_FORGE_SERVER || process.env.AETHER_FORGE_ROOT
+        ? await (
+            await import("./forgeContext.js")
+          ).inspectForgeContext(
+            source.root,
+            diff.files.map((f) => f.newPath),
+            options.signal,
+          )
+        : undefined;
+    if (context) context.paths = context.paths.filter((p) => !isExcluded(p, norms));
+    options.signal?.throwIfAborted();
+    const outcome = await analyzeChange(
       source,
       source.root,
       source.headSha,
@@ -169,7 +222,15 @@ async function reviewWorkingTree(
       log,
       options,
       files.length - diff.files.length,
+      context,
     );
+    if (outcome.coverage) {
+      outcome.coverage.repository = source.root.split(/[\\/]/).pop();
+      outcome.coverage.baseRevision = source.baseSha;
+      outcome.coverage.forgeContext = context;
+      outcome.coverage.durationMs = Date.now() - started;
+    }
+    return outcome;
   } catch (error) {
     return {
       status: "failed",

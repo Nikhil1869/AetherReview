@@ -60,6 +60,24 @@ describe("readLocalChanges", { timeout: 30_000 }, () => {
     expect(await readFile(join(repo, ".git", "index"))).toEqual(index);
   });
 
+  it("rejects staged and committed symlink blobs without following them", async () => {
+    git("commit", "--allow-empty", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    await put("target", "outside.ts");
+    git("add", "target");
+    git(
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      "120000," + git("rev-parse", ":target") + ",link.ts",
+    );
+    const staged = await readLocalChanges(repo, { mode: "staged" });
+    expect(await staged.getFile(repo, "link.ts")).toBeNull();
+    git("commit", "-qm", "link");
+    const committed = await readLocalChanges(repo, { mode: "compare", base, head: "HEAD" });
+    expect(await committed.getFile(repo, "link.ts")).toBeNull();
+  });
+
   it("compares commits and keeps old/new names and binary patches distinct", async () => {
     await put("original.ts", "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n");
     await put("gone.ts", "bye\n");

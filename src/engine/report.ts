@@ -33,9 +33,26 @@ export function markdownText(text: string): string {
     .replace(/[\\`*_{}[\]()#!|~]/g, "\\$&");
 }
 
+export function coverageText(c: NonNullable<ReviewOutcome["coverage"]>) {
+  const lines = [
+    `Selected ${c.selected} file(s) · JS/TS ${c.supported} · analysis ${c.analysis} · ${c.durationMs} ms · deterministic gate ${c.deterministicGate ? "eligible" : "ineligible"}`,
+  ];
+  if (c.repository)
+    lines.push(`Repository ${c.repository}${c.baseRevision ? " · base " + c.baseRevision : ""}`);
+  if (c.unsupportedPaths?.length)
+    lines.push("Unsupported or deleted: " + c.unsupportedPaths.join(", "));
+  if (c.forgeContext) {
+    const f = c.forgeContext;
+    lines.push(
+      `Forge working-tree context: ${f.status}${f.truncated ? " (bounded listing)" : ""}${f.paths.length ? " · " + f.paths.join(", ") : ""}`,
+    );
+  }
+  return lines;
+}
 export function renderMarkdown(outcome: ReviewOutcome): string {
   if (!("result" in outcome)) return `# AetherReview\n\n${markdownText(outcome.message)}`;
   const lines = ["# AetherReview", "", markdownText(outcome.result.summary)];
+  if (outcome.coverage) lines.push("", ...coverageText(outcome.coverage).map(markdownText));
   if (outcome.omittedFiles)
     lines.push("", `${outcome.omittedFiles} changed file(s) unavailable or over budget.`);
   for (const finding of outcome.result.findings) {
@@ -43,7 +60,7 @@ export function renderMarkdown(outcome: ReviewOutcome): string {
       "",
       `## ${markdownText(finding.title)}`,
       "",
-      `${finding.severity} · ${finding.category} · ${markdownText(finding.file)}:${finding.line} · confidence ${finding.confidence}`,
+      `${markdownText(finding.rule ?? finding.category)} · ${markdownText(finding.tool ?? "model")} · ${finding.severity} · ${finding.category} · ${markdownText(finding.file)}:${finding.line} · confidence ${finding.confidence}`,
       "",
       markdownText(finding.comment),
     );
@@ -95,6 +112,7 @@ export function renderSarif(outcome: ReviewOutcome) {
             ? {
                 status: outcome.status,
                 headSha: outcome.headSha,
+                coverage: outcome.coverage,
                 omittedFiles: outcome.omittedFiles,
                 ...(outcome.status === "partial"
                   ? { incompleteStage: outcome.incompleteStage }

@@ -6,7 +6,7 @@ export default defineConfig({
   format: ["iife"],
   globalName: "AetherAnalysis",
   platform: "node",
-  noExternal: ["typescript"],
+  noExternal: ["typescript", "@noble/hashes"],
   external: ["fs", "path", "os", "crypto", "inspector", "perf_hooks", "source-map-support"],
   minify: true,
   target: "es2020",
