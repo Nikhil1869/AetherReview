@@ -80,7 +80,8 @@ try {
     }
     return git(target, [
       "commit-tree",
-      git(target, ["write-tree"]),
+      // The base may be a blobless clone. Only the two new fixture blobs are needed.
+      git(target, ["write-tree", "--missing-ok"]),
       "-p",
       parent,
       "-m",
