@@ -94,7 +94,7 @@ it.each([
         ],
         summary: "integration",
       });
-      const outcome = await runReview({ forge, projectId, prNumber }, () => {});
+      const outcome = await runReview({ forge, projectId, prNumber }, () => {}, { analysis: "ai" });
       expect(outcome, outcome.status === "failed" ? outcome.message : undefined).toMatchObject({
         status: "partial",
         incompleteStage: "coverage",

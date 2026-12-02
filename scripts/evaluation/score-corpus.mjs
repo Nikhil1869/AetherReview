@@ -22,6 +22,8 @@ const oracleRules = new Map([
   ["unreachable-statement", "no-unreachable"],
   ["nan-comparison", "use-isnan"],
   ["async-promise-executor", "no-async-promise-executor"],
+  ["duplicate-object-key", "no-dupe-keys"],
+  ["invalid-typeof-comparison", "valid-typeof"],
 ]);
 const list = options.includes("--list");
 const grades = list ? {} : JSON.parse(read("adjudication.json"));

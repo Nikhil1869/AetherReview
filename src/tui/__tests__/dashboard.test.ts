@@ -44,7 +44,7 @@ describe("dashboard review controls", () => {
       expect(runReview).toHaveBeenCalledWith(
         { forge: "github", projectId: "o/r", prNumber: 1 },
         expect.any(Function),
-        { publish: false },
+        { publish: false, analysis: "static" },
       );
       app.stdin.write("\x1b");
       await vi.waitFor(() => expect(app.lastFrame()).toContain("fixture PR"));

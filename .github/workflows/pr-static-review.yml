@@ -1,0 +1,76 @@
+name: AetherReview static PR review
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aetherreview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  static-review:
+    name: Static PR review
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out trusted base tooling
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reviewer
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up CPU runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
+      - name: Install and build from the base revision
+        working-directory: reviewer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+
+      - name: Check out pinned public MCP Forge
+        id: forge
+        continue-on-error: true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Nikhil1869/mcp-forge
+          ref: db08d5be0edf67545dc89289ce0eb0603ae4121a
+          path: forge
+          persist-credentials: false
+
+      - name: Install optional Forge tooling
+        id: forge-install
+        if: steps.forge.outcome == 'success'
+        continue-on-error: true
+        working-directory: forge
+        run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+
+      - name: Fetch PR objects and produce the read-only check summary
+        working-directory: reviewer
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          FORGE_READY: ${{ steps.forge-install.outcome }}
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            printf '%s\n' '### AetherReview · invalid PR number' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          merge_ref=refs/aetherreview/event-merge
+          if ! git fetch --quiet --no-tags --no-recurse-submodules origin "refs/pull/$PR_NUMBER/merge:$merge_ref"; then
+            printf '%s\n' '### AetherReview · inconclusive' 'GitHub did not provide the public PR merge ref.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ "$FORGE_READY" == success ]]; then
+            export AETHER_FORGE_ROOT="$PWD"
+            export AETHER_FORGE_SERVER="$GITHUB_WORKSPACE/forge/src/index.mjs"
+          fi
+          node dist/cli.js check-pr --event "$GITHUB_EVENT_PATH" --repository "$GITHUB_REPOSITORY" --merge-ref "$merge_ref" >> "$GITHUB_STEP_SUMMARY"

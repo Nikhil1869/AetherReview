@@ -1,7 +1,7 @@
 {
   "name": "aether-review",
   "version": "2.1.0",
-  "description": "Local-first AI code reviews for Git changes, GitHub PRs, and GitLab MRs",
+  "description": "Local-first static code reviews for Git changes, GitHub PRs, and GitLab MRs",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -44,7 +44,6 @@
     "ink-select-input": "^6.2.0",
     "ink-spinner": "^5.0.0",
     "ink-text-input": "^6.0.0",
-    "openai": "^6.42.0",
     "react": "^19.2.7",
     "typescript": "6.0.3",
     "yaml": "^2.9.0",
@@ -60,6 +59,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
     "ink-testing-library": "^4.0.0",
+    "openai": "^6.42.0",
     "prettier": "^3.8.3",
     "tsup": "^8.5.1",
     "typescript-eslint": "^8.60.1",
@@ -81,5 +81,13 @@
   },
   "bugs": {
     "url": "https://github.com/Nikhil1869/AetherReview/issues"
+  },
+  "peerDependencies": {
+    "openai": "^6.42.0"
+  },
+  "peerDependenciesMeta": {
+    "openai": {
+      "optional": true
+    }
   }
 }

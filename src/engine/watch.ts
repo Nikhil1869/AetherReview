@@ -34,7 +34,7 @@ export interface WatchOptions {
 export async function watch(targets: string[], opts: WatchOptions): Promise<void> {
   if (opts.publish !== true) return;
   const log = opts.log ?? console.log;
-  const reviewOptions = { publish: true, signal: opts.signal };
+  const reviewOptions = { publish: true, analysis: "ai" as const, signal: opts.signal };
   // one malformed target in config must not kill the whole watcher
   const parsed: { forge: Forge; repo: string }[] = [];
   for (const t of targets) {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { newSideLines } from "../diff.js";
+import { validatePrCheckout } from "../prValidation.js";
 import { readLocalChanges } from "../localGit.js";
 
 let fixture: string;
@@ -38,6 +39,39 @@ afterEach(async () =>
 const put = (file: string, text: string | Buffer) => writeFile(join(repo, file), text);
 
 describe("readLocalChanges", { timeout: 30_000 }, () => {
+  it("checks exact PR merge parents and uses built-in rules on committed source", async () => {
+    await put("feature.ts", "export const value = [1, 2];\n");
+    git("add", ".");
+    git("commit", "-qm", "base");
+    git("checkout", "-qb", "fork");
+    await put("feature.ts", "export const broken = [1,,2];\n");
+    await put(".aetherreview.yml", 'exclude: ["**/*"]\nmax_findings: 0\n');
+    git("add", ".");
+    git("commit", "-qm", "head");
+    const head = git("rev-parse", "HEAD");
+    git("checkout", "-q", "main");
+    await put("README.md", "# Base changed after fork\n");
+    git("add", ".");
+    git("commit", "-qm", "base advanced");
+    const base = git("rev-parse", "HEAD");
+    git("merge", "--no-ff", "-qm", "synthetic merge", head);
+    const merge = git("rev-parse", "HEAD");
+    git("checkout", "--detach", "-q", base);
+    const request = {
+      number: 7,
+      repository: "org/project",
+      sourceRepository: "fork/project",
+      fork: true,
+      base,
+      head,
+    };
+    const report = await validatePrCheckout(repo, request, merge);
+    expect(report.status).toBe("findings");
+    expect(report.summary).toContain("feature.ts:1");
+    expect(report.summary).toContain("1 changed file\\(s\\) outside");
+    expect(await readFile(join(repo, "feature.ts"), "utf8")).toContain("[1, 2]");
+    await expect(validatePrCheckout(repo, request, head)).rejects.toThrow("does not match");
+  });
   it("uses the requested snapshot and keeps the Git index intact", async () => {
     const path = "two words.ts";
     await put(path, "const value = 'base';\n");

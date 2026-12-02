@@ -9,7 +9,6 @@ import { readLocalChanges, type LocalTarget } from "./localGit.js";
 import { applyExcludes, isExcluded, loadNorms } from "./norms.js";
 import { finalize, finalizeCommit } from "./poster.js";
 import { withPublicationAudit } from "./publicationAudit.js";
-import { review } from "./reviewer.js";
 import * as state from "./state.js";
 import type { Finding, FileDiff, Job, MrInfo, Norms, PushJob, ReviewResult } from "./types.js";
 
@@ -35,7 +34,7 @@ async function analyzeChange(
   forgeContext?: import("./forgeContext.js").ForgeContext,
 ) {
   const started = Date.now();
-  const mode = options.analysis ?? "ai";
+  const mode = options.analysis ?? "static";
   const mechanical =
     mode === "ai"
       ? undefined
@@ -47,8 +46,6 @@ async function analyzeChange(
           revision,
           options.signal,
         );
-  if (mode === "static" && !mechanical?.analyzed)
-    throw Error("Static review inconclusive. No supported source files could be verified.");
   let semantic: Finding[] = [];
   let incompleteStage: "context" | "model" | "coverage" | undefined;
   if (mode !== "static") {
@@ -64,6 +61,7 @@ async function analyzeChange(
           );
       }
       stage = "model";
+      const { review } = await import("./reviewer.js");
       const reviewResult = await review(
         diff,
         context,
@@ -260,7 +258,7 @@ export async function runReview(
   options: ReviewOptions = {},
 ): Promise<ReviewOutcome> {
   if ("local" in job) return reviewWorkingTree(job, log, options);
-  if (options.publish && options.analysis && options.analysis !== "ai")
+  if (options.publish && options.analysis !== "ai")
     return {
       status: "failed",
       message: "Static and hybrid diagnostics are available for preview only.",
@@ -390,7 +388,7 @@ export async function runPushReview(
   log: Logger = console.log,
   options: ReviewOptions = {},
 ): Promise<void> {
-  if (options.publish !== true || options.signal?.aborted) return;
+  if (options.publish !== true || options.analysis !== "ai" || options.signal?.aborted) return;
   const { forge, projectId, branch, headSha, baseSha } = job;
   const ref = `branch:${branch}`;
   if (!state.isLatest(projectId, ref, headSha)) {
@@ -434,6 +432,7 @@ export async function runPushReview(
       return;
     }
     const context = await buildContext(gl, projectId, headSha, diff.files, norms, log);
+    const { review } = await import("./reviewer.js");
     const result = await review(diff, context, norms, log, options.signal);
     if (result.incomplete) throw Error("Incomplete review. Publication stopped.");
     const kept = acceptedFindings(result, norms);

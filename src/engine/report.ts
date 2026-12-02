@@ -43,6 +43,10 @@ export function coverageText(c: NonNullable<ReviewOutcome["coverage"]>) {
     lines.push("Unsupported or deleted: " + c.unsupportedPaths.join(", "));
   if (c.forgeContext) {
     const f = c.forgeContext;
+    if (f.modules?.length) lines.push("Forge related directories · " + f.modules.join(", "));
+    if (f.directDependencies?.length)
+      lines.push("Forge declared dependencies · " + f.directDependencies.join(", "));
+    if (f.metadataIncomplete) lines.push("Some optional Forge metadata was unavailable.");
     lines.push(
       `Forge working-tree context: ${f.status}${f.truncated ? " (bounded listing)" : ""}${f.paths.length ? " · " + f.paths.join(", ") : ""}`,
     );

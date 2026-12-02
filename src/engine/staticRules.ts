@@ -31,6 +31,30 @@ function nanLiteral(expression: ts.Expression, program: ts.Program): ts.Node | u
   return undefined;
 }
 
+const equality = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+const typeofValues = new Set([
+  "undefined",
+  "object",
+  "boolean",
+  "number",
+  "bigint",
+  "string",
+  "symbol",
+  "function",
+]);
+
+function objectKey(name: ts.PropertyName): string | undefined {
+  const key = ts.isComputedPropertyName(name) ? unwrap(name.expression) : name;
+  if (ts.isStringLiteralLike(key)) return key.text;
+  if (ts.isNumericLiteral(key)) return String(Number(key.text));
+  if (!ts.isComputedPropertyName(name) && ts.isIdentifier(name)) return name.text;
+}
+
 const comparisons = new Set([
   ts.SyntaxKind.EqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsToken,
@@ -89,6 +113,39 @@ function completions(statement: ts.Statement, depth = 0): number {
 
 /** Each rule identifies its anchor in the full AST. The caller checks the diff. */
 export function checkBehavior(node: ts.Node, program: ts.Program, emit: Emit): void {
+  if (ts.isObjectLiteralExpression(node)) {
+    const seen = new Set<string>();
+    for (const p of node.properties) {
+      if (!ts.isPropertyAssignment(p) && !ts.isShorthandPropertyAssignment(p)) continue;
+      const key = objectKey(p.name);
+      // A colon assignment to __proto__ changes the prototype. It is not a data key.
+      if (key === undefined || key === "__proto__") continue;
+      if (seen.has(key))
+        emit(
+          p.name,
+          "duplicate-object-key",
+          "Object literal initializes the same key twice",
+          "This data property replaces an earlier initializer for the same key. Check which value belongs in the object.",
+        );
+      seen.add(key);
+    }
+  }
+  if (ts.isBinaryExpression(node) && equality.has(node.operatorToken.kind)) {
+    const left = unwrap(node.left),
+      right = unwrap(node.right);
+    const comparison = ts.isTypeOfExpression(left)
+      ? right
+      : ts.isTypeOfExpression(right)
+        ? left
+        : undefined;
+    if (comparison && ts.isStringLiteralLike(comparison) && !typeofValues.has(comparison.text))
+      emit(
+        comparison,
+        "invalid-typeof-comparison",
+        "Comparison uses an invalid typeof result",
+        "The typeof operator never produces this string. Use the correct typeof result or test the value directly.",
+      );
+  }
   if (
     ts.isNewExpression(node) &&
     node.arguments?.length &&

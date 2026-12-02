@@ -1,5 +1,9 @@
 import { z } from "zod";
 import type { ReviewOutcome } from "./pipeline.js";
+import { readLocalChanges } from "./localGit.js";
+import { reviewDiff } from "./diff.js";
+import { analyzeStatic } from "./staticReview.js";
+import { inspectForgeContext } from "./forgeContext.js";
 import { meetsGate, renderMarkdown } from "./report.js";
 import type { Severity } from "./types.js";
 
@@ -7,7 +11,7 @@ const repository = z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const ref = z.object({ sha, repo: z.object({ full_name: repository }) });
 const event = z.object({
-  action: z.enum(["opened", "reopened", "synchronize"]),
+  action: z.enum(["opened", "reopened", "synchronize", "ready_for_review"]),
   number: z.number().int().positive().safe(),
   repository: z.object({ full_name: repository }),
   pull_request: z.object({ number: z.number().int().positive(), base: ref, head: ref }),
@@ -69,4 +73,77 @@ export function summarizePrValidation(
     status,
     summary: `PR #${request.number} · ${request.head} · ${status}\n\n${renderMarkdown(outcome)}`,
   };
+}
+
+const supportedSource = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
+const policy = { maxPatchChars: 384_000, maxFindings: 25 };
+
+export async function validatePrCheckout(
+  cwd: string,
+  request: ReturnType<typeof prSnapshotRequest>,
+  mergeRef: string,
+  signal?: AbortSignal,
+) {
+  // The fixed merge ref is written by the workflow's object-only fetch.
+  const source = await readLocalChanges(
+    cwd,
+    {
+      mode: "compare",
+      base: request.base,
+      head: request.head,
+      mergeBase: true,
+      mergeRef,
+    },
+    signal,
+  );
+  const selected = source.diffs.filter((f) => !f.deletedFile && supportedSource.test(f.newPath));
+  const outsideScope = source.diffs.length - selected.length;
+  const scope = `${outsideScope} changed file(s) outside the JS/TS new-side scope, including deletions.`;
+  if (!selected.length) {
+    return {
+      status: "no-applicable-files" as const,
+      summary: `# AetherReview · no applicable files\n\nPR #${request.number} · ${request.head}\n\n${scope}`,
+    };
+  }
+  const started = Date.now();
+  const diff = reviewDiff(selected, policy.maxPatchChars);
+  const coverage = await analyzeStatic(
+    diff.files,
+    (path) => source.getFile(source.root, path),
+    request.head,
+    signal,
+  );
+  const forgeContext = await inspectForgeContext(
+    source.root,
+    selected.map((file) => file.newPath),
+    signal,
+  );
+  const omittedFiles = selected.length - coverage.analyzed;
+  const limited = coverage.findings.length > policy.maxFindings;
+  const incomplete = omittedFiles > 0 || limited;
+  const shared = {
+    headSha: request.head,
+    omittedFiles,
+    result: {
+      findings: coverage.findings.slice(0, policy.maxFindings),
+      summary: `Analyzed ${coverage.analyzed} of ${selected.length} selected JS/TS file(s). ${scope}${limited ? " Findings were truncated." : ""}`,
+    },
+    coverage: {
+      selected: selected.length,
+      supported: selected.length,
+      unsupportedPaths: [],
+      staticAnalyzed: coverage.analyzed,
+      analysis: "static" as const,
+      deterministicGate: !incomplete,
+      durationMs: Date.now() - started,
+      baseRevision: source.baseSha,
+      repository: request.repository,
+      forgeContext,
+    },
+  };
+  const outcome: ReviewOutcome = incomplete
+    ? { ...shared, status: "partial", incompleteStage: "coverage" }
+    : { ...shared, status: "completed" };
+  const check = summarizePrValidation(request, source.baseSha ?? "", true, outcome, "warning");
+  return { ...check, outcome };
 }

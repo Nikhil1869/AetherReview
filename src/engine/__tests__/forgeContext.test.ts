@@ -103,6 +103,40 @@ it.each([
   expect(f.close).toHaveBeenCalled();
   if (reason === "missing tool") expect(f.call).not.toHaveBeenCalled();
 });
+it("uses only bounded metadata from discovered local read tools", async () => {
+  const annotations = { readOnlyHint: true, openWorldHint: false };
+  f.list.mockResolvedValue({
+    tools: [
+      "list_project_files",
+      "project_architecture",
+      "repo_dependencies",
+      "aetherreview_analyze",
+    ].map((name) => ({ name, annotations })),
+  });
+  f.call.mockImplementation(async ({ name }: { name: string }) => ({
+    structuredContent: {
+      repositoryId: "review",
+      truncated: false,
+      ...(name === "list_project_files"
+        ? { files: ["src/control.ts"], directories: ["src"] }
+        : name === "project_architecture"
+          ? { majorModules: [{ path: "src" }, { path: "other" }] }
+          : { dependencies: [{ name: "@example/library", untrusted: "discarded" }] }),
+    },
+  }));
+  const result = await inspectForgeContext(root, ["src/control.test.ts"]);
+  expect(result).toMatchObject({
+    status: "available",
+    modules: ["src"],
+    directDependencies: ["@example/library"],
+    metadataIncomplete: false,
+  });
+  expect(f.call.mock.calls.map(([call]) => call.name)).toEqual([
+    "list_project_files",
+    "project_architecture",
+    "repo_dependencies",
+  ]);
+});
 it("rejects an unapproved root and respects cancellation before launch", async () => {
   expect((await inspectForgeContext(temp, [])).status).toBe("unavailable");
   await expect(inspectForgeContext(root, [], AbortSignal.abort())).rejects.toThrow();

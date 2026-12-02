@@ -5,5 +5,6 @@ export default defineConfig({
   format: ["esm"],
   target: "node22",
   clean: true,
+  external: ["openai"],
   banner: { js: "#!/usr/bin/env node" },
 });

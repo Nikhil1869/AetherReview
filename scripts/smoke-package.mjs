@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { Buffer } from "node:buffer";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -20,7 +19,6 @@ const npm = process.env.npm_execpath;
 
 if (!npm) throw new Error("Run this via npm run test:package.");
 const requests = [];
-const promptBytes = [];
 let invalidModelOutput = false;
 const file = "sample.ts";
 const evidence = "export const count = -1;";
@@ -44,10 +42,6 @@ const server = createServer(async (req, res) => {
   if (req.method === "POST" && req.url === "/v1/chat/completions") {
     let body = "";
     for await (const chunk of req) body += chunk.toString();
-    const payload = JSON.parse(body);
-    promptBytes.push(
-      payload.messages.reduce((size, message) => size + Buffer.byteLength(message.content), 0),
-    );
     if (!body.includes(evidence)) return json({ error: { message: "fixture diff missing" } }, 400);
     const content = invalidModelOutput
       ? "PRIVATE_PROVIDER_BODY"
@@ -99,7 +93,7 @@ try {
   const packed = await npmRun(project, "pack", "--json", "--pack-destination", temp);
   const jsonStart = packed.stdout.search(/^\[$/m);
   assert(jsonStart >= 0, "npm pack did not return a JSON manifest");
-  const [{ filename, files }] = JSON.parse(packed.stdout.slice(jsonStart));
+  const [{ filename, files, size, unpackedSize }] = JSON.parse(packed.stdout.slice(jsonStart));
   for (const required of ["dist/cli.js", "package.json", "LICENSE", "README.md"]) {
     assert(
       files.some(({ path }) => path === required),
@@ -115,6 +109,9 @@ try {
     join(temp, filename),
   );
   const binary = join(installed, "node_modules", "aether-review", "dist", "cli.js");
+  await assert.rejects(readFile(join(installed, "node_modules", "openai", "package.json")), {
+    code: "ENOENT",
+  });
   const cli = (...args) =>
     run(process.execPath, [binary, ...args], { cwd: repo, env, timeout: 15_000 });
   const shim = await npmRun(installed, "exec", "--no", "--", "aetherreview", "--version");
@@ -122,7 +119,10 @@ try {
   assert.match((await cli("--help")).stdout, /review|status/);
   assert.match((await cli("review", "--help")).stdout, /--staged/);
   assert.match((await cli("status")).stdout, /fixture/);
-  assert.match((await cli("doctor")).stdout, /lists the configured model/);
+  const beforeDoctor = requests.length;
+  await assert.rejects(cli("doctor"), { code: 1, stdout: /Local Git snapshot unavailable/ });
+  assert.equal(requests.length, beforeDoctor);
+  assert.match((await cli("doctor", "--model")).stdout, /lists the configured model/);
   await assert.rejects(
     cli(),
     (error) => error.code === 1 && /interactive terminal/.test(error.stderr),
@@ -152,7 +152,22 @@ try {
   );
   await writeFile(join(repo, file), `${evidence}\n`);
   await git("add", file);
-  const reviewed = JSON.parse((await cli("review", "--staged", "--json")).stdout);
+  const beforeDefault = requests.length;
+  const defaultReview = JSON.parse((await cli("review", "--staged", "--json")).stdout);
+  assert.equal(defaultReview.coverage.analysis, "static");
+  assert.equal(requests.length, beforeDefault);
+  const { devDependencies } = JSON.parse(await readFile(join(project, "package.json"), "utf8"));
+  await npmRun(
+    installed,
+    "install",
+    "--no-audit",
+    "--no-fund",
+    "--ignore-scripts",
+    "openai@" + devDependencies.openai,
+  );
+  const reviewed = JSON.parse(
+    (await cli("review", "--staged", "--analysis", "ai", "--json")).stdout,
+  );
   assert.equal(reviewed.schemaVersion, 1);
   assert.equal(reviewed.status, "completed");
   assert.equal(reviewed.headSha, "index");
@@ -168,15 +183,21 @@ try {
     (await cli("review", "--staged", "--analysis", "hybrid", "--json")).stdout,
   );
   assert.equal(hybridReport.result.findings[0].verification, "source-anchored");
-  const sarif = JSON.parse((await cli("review", "--staged", "--format", "sarif")).stdout);
+  const sarif = JSON.parse(
+    (await cli("review", "--staged", "--analysis", "ai", "--format", "sarif")).stdout,
+  );
   assert.equal(sarif.runs[0].results[0].locations[0].physicalLocation.region.startLine, 1);
   assert.match(
-    (await cli("review", "--staged", "--format", "markdown")).stdout,
+    (await cli("review", "--staged", "--analysis", "ai", "--format", "markdown")).stdout,
     /Invalid initial count/,
   );
-  await assert.rejects(cli("review", "--staged", "--fail-on", "warning"), { code: 2 });
+  await assert.rejects(cli("review", "--staged", "--analysis", "ai", "--fail-on", "warning"), {
+    code: 2,
+  });
 
-  const remote = JSON.parse((await cli("review", "fixture/project#1", "--json")).stdout);
+  const remote = JSON.parse(
+    (await cli("review", "fixture/project#1", "--analysis", "ai", "--json")).stdout,
+  );
   assert.equal(remote.status, "completed");
   assert.equal(remote.result.findings[0].line, 1);
   assert(!requests.some((request) => /^(?:POST|PUT|PATCH|DELETE) \/repos\//.test(request)));
@@ -186,16 +207,20 @@ try {
     const result = JSON.parse(error.stdout);
     return error.code === 1 && result.status === "partial" && result.result.findings.length === 0;
   });
-  await assert.rejects(cli("review", "--staged", "--json", "--verbose"), (error) => {
-    const result = JSON.parse(error.stdout);
-    return (
-      error.code === 1 &&
-      result.status === "failed" &&
-      !`${error.stdout}${error.stderr}`.includes("PRIVATE_PROVIDER_BODY")
-    );
-  });
+  await assert.rejects(
+    cli("review", "--staged", "--analysis", "ai", "--json", "--verbose"),
+    (error) => {
+      const result = JSON.parse(error.stdout);
+      return (
+        error.code === 1 &&
+        result.status === "failed" &&
+        !`${error.stdout}${error.stderr}`.includes("PRIVATE_PROVIDER_BODY")
+      );
+    },
+  );
   if (process.argv.includes("--benchmark")) {
     invalidModelOutput = false;
+    const staticEvidence = "export const slots = [1,,2];";
     const resourceTrace =
       "data:text/javascript," +
       encodeURIComponent(
@@ -227,13 +252,12 @@ try {
         "-qm",
         "size baseline",
       );
-      await writeFile(join(repo, file), `${evidence}\n`);
+      await writeFile(join(repo, file), `${staticEvidence}\n`);
       for (let i = 1; i < changed; i++) {
         await writeFile(join(generated, `file-${i}.ts`), `export const value${i} = ${i + 1};\n`);
       }
       const times = [];
       const rss = [];
-      const bytes = [];
       for (let i = 0; i < 7; i++) {
         const start = performance.now();
         const response = await run(
@@ -245,11 +269,10 @@ try {
         const memory = /benchmark-rss=(\d+)/.exec(response.stderr);
         assert(memory);
         rss.push(Number(memory[1]));
-        bytes.push(promptBytes.at(-1));
         const output = JSON.parse(response.stdout);
         assert.equal(output.status, "completed");
         assert.equal(output.result.findings.length, 1);
-        assert.equal(output.result.findings[0].evidence, evidence);
+        assert.equal(output.result.findings[0].evidence, staticEvidence);
         assert.equal(output.omittedFiles, 0);
       }
       process.stdout.write(
@@ -260,7 +283,6 @@ try {
           p50Ms: percentile(times, 0.5),
           p95Ms: percentile(times, 0.95),
           maxCliRssKiB: Math.max(...rss),
-          maxPromptBytes: Math.max(...bytes),
         }) + "\n",
       );
     }
@@ -269,7 +291,8 @@ try {
   await npmRun(installed, "uninstall", "--no-audit", "--no-fund", "aether-review");
   await assert.rejects(readFile(binary), { code: "ENOENT" });
   process.stdout.write(
-    "Packed CLI installed, ran local and read-only remote reviews, handled invalid output, and uninstalled.\n",
+    `Package bytes: ${size} packed, ${unpackedSize} unpacked.\n` +
+      "Packed CLI installed, ran local and read-only remote reviews, handled invalid output, and uninstalled.\n",
   );
 } finally {
   server.close();

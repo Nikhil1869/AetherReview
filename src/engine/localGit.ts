@@ -11,7 +11,7 @@ import type { FileDiff } from "./types.js";
 export type LocalTarget =
   | { mode: "working"; includeUntracked?: boolean }
   | { mode: "staged" | "unstaged" }
-  | { mode: "compare"; base: string; head?: string };
+  | { mode: "compare"; base: string; head?: string; mergeBase?: boolean; mergeRef?: string };
 
 const exec = promisify(execFile);
 const MAX_GIT_BYTES = 8 * 1024 * 1024;
@@ -189,9 +189,24 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
   let baseSha: string | undefined;
   if (target.mode === "compare") {
     const base = await resolveCommit(target.base);
-    baseSha = base;
     headSha = await resolveCommit(target.head ?? "HEAD");
-    revisions = [base, headSha];
+    if (target.mergeBase) {
+      if (base !== target.base || headSha !== target.head)
+        throw Error("PR comparison requires the exact event object IDs.");
+      if (target.mergeRef) {
+        const merge = await resolveCommit(target.mergeRef);
+        const parents = (await git(["rev-list", "--parents", "-n", "1", merge]))?.trim();
+        if (parents !== `${merge} ${base} ${headSha}`)
+          throw Error("The fetched PR merge ref does not match the event base and head.");
+      }
+      const candidates = (await git(["merge-base", "--all", base, headSha]))?.trim();
+      if (!candidates || !/^[a-f0-9]{40}$/.test(candidates))
+        throw Error("PR comparison requires one identifiable merge base.");
+      baseSha = candidates;
+    } else {
+      baseSha = base;
+    }
+    revisions = [baseSha, headSha];
   } else if (target.mode === "staged") {
     revisions = ["--cached"];
   } else if (target.mode === "working") {
@@ -213,7 +228,9 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
-    "--ignore-submodules=all",
+    target.mode === "compare" && target.mergeBase
+      ? "--ignore-submodules=none"
+      : "--ignore-submodules=all",
     "--find-renames",
     "--find-copies",
     "--diff-filter=ACDMRT",

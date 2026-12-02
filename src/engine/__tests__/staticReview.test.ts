@@ -37,6 +37,8 @@ describe("isolated TypeScript parser", () => {
       "const work = new Promise(\n async resolve => resolve(1));",
       2,
     ],
+    ["duplicate-object-key", "no-dupe-keys", 'const settings = { 16: 1,\n ["16"]: 2 };', 2],
+    ["invalid-typeof-comparison", "valid-typeof", 'if (typeof input ===\n "integer") handle();', 2],
     ["nan-comparison", "use-isnan", "function valid(n) {\n return n !== Number.NaN;\n}", 2],
     [
       "duplicate-parameter",
@@ -73,6 +75,15 @@ describe("isolated TypeScript parser", () => {
       });
     },
   );
+  it("preserves valid typeof results and prototype, accessor and dynamic property cases", async () => {
+    const code = `
+      const o = {__proto__: null, ["__proto__"]: 42, get key() { return 1; },
+        set key(value: number) {}, [variable]: 1, other: 2};
+      const good = typeof example === "bigint";
+      const runtime = typeof example === expectedType;
+    `;
+    expect((await reviewSource(code)).findings).toEqual([]);
+  });
   it("respects local bindings, signatures, hoisting and paths that can continue", async () => {
     const code = [
       "function f(Promise: any, Number: any, NaN: any, x: number) {",

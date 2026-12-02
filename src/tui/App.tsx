@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import {
   hasForgeCredentials,
   resetLogin,
-  reviewerConfigured,
   reviewerSettings,
   reviewTokenLimit,
   updateConfig,
@@ -17,14 +16,11 @@ import { RepoPicker } from "./RepoPicker.js";
 import { RepoScreen, type RepoRef } from "./RepoScreen.js";
 import { DIM, Header } from "./theme.js";
 
-type Screen = "login" | "model" | "repo" | "dashboard";
+type Screen = "login" | "repo" | "dashboard";
 
 type Settings = "none" | SettingsView | "model" | "repos";
 
-// login when no forge connected; model picker once after first sign-in;
-// otherwise straight to repo choice. Model updates live in settings.
-const initialScreen = (): Screen =>
-  !hasForgeCredentials() ? "login" : !reviewerConfigured() ? "model" : "repo";
+const initialScreen = (): Screen => (hasForgeCredentials() ? "repo" : "login");
 
 export function App() {
   const { exit } = useApp();
@@ -119,28 +115,7 @@ export function App() {
   );
 
   if (screen === "login") {
-    return withSettingsHint(
-      <Login onDone={() => setScreen(reviewerConfigured() ? "repo" : "model")} />,
-    );
-  }
-  if (screen === "model") {
-    return withSettingsHint(
-      <Box flexDirection="column">
-        <Header subtitle="Pick a review model — you can change it later in settings" />
-        <ModelPicker
-          onDone={(c) => {
-            updateConfig("reviewer", {
-              provider: c.provider,
-              api_key: c.apiKey,
-              base_url: c.baseUrl,
-              model: c.model,
-              token_limit: c.tokenLimit,
-            });
-            setScreen("repo");
-          }}
-        />
-      </Box>,
-    );
+    return withSettingsHint(<Login onDone={() => setScreen("repo")} />);
   }
   if (screen === "repo" || !repo) {
     return withSettingsHint(

@@ -62,7 +62,9 @@ describe("runReview", () => {
     const fake = makeFakeForge({ diffs: [diff] });
     ph.fake = fake;
     vi.mocked(review).mockResolvedValue({ findings: [], summary: "ok", incomplete: true });
-    expect((await runReview(job(), () => {}, { publish: true })).status).toBe("failed");
+    expect((await runReview(job(), () => {}, { analysis: "ai", publish: true })).status).toBe(
+      "failed",
+    );
     expect(fake.postStatus).not.toHaveBeenCalled();
   });
   it("keeps a verified diagnostic when context construction fails before inference", async () => {
@@ -116,7 +118,9 @@ describe("runReview", () => {
         : null,
     );
     vi.mocked(review).mockResolvedValue({ findings: [], summary: "ok" });
-    expect((await runReview(job(), () => {}, { publish: true })).status).toBe("completed");
+    expect((await runReview(job(), () => {}, { analysis: "ai", publish: true })).status).toBe(
+      "completed",
+    );
     expect(fake.getFile).toHaveBeenCalledWith(job().projectId, ".aetherreview.yml", "basesha");
     expect(fake.getFile).not.toHaveBeenCalledWith(
       "contributor/fork",
@@ -151,7 +155,7 @@ describe("runReview", () => {
       summary: "looks risky",
     });
 
-    await runReview(job(), () => {}, { publish: true });
+    await runReview(job(), () => {}, { analysis: "ai", publish: true });
     expect(fake.inline).toHaveLength(1);
     expect(fake.inline[0]).toMatchObject({ filePath: "a.ts", newLine: 2 });
     expect(fake.submitted).toHaveLength(1);
@@ -162,7 +166,7 @@ describe("runReview", () => {
     const fake = makeFakeForge({ diffs: [diff] });
     ph.fake = fake;
     vi.mocked(review).mockResolvedValue({ findings: [], summary: "from provider" });
-    const outcome = await runReview(job(), () => {});
+    const outcome = await runReview(job(), () => {}, { analysis: "ai" });
     expect(outcome).toMatchObject({
       status: "completed",
       headSha: "headsha",
@@ -192,7 +196,7 @@ describe("runReview", () => {
       targetBranch: "main",
       diffRefs: { head_sha: "different-head", base_sha: "basesha", start_sha: "startsha" },
     });
-    expect(await runReview(job(), () => {}, { publish: true })).toMatchObject({
+    expect(await runReview(job(), () => {}, { analysis: "ai", publish: true })).toMatchObject({
       status: "skipped",
     });
     expect(fake.postStatus).not.toHaveBeenCalled();
@@ -221,7 +225,11 @@ describe("runReview", () => {
         return true;
       });
       expect(
-        await runReview(job(), () => {}, { publish: true, signal: controller.signal }),
+        await runReview(job(), () => {}, {
+          analysis: "ai",
+          publish: true,
+          signal: controller.signal,
+        }),
       ).toMatchObject({ status: "skipped" });
       expect(fake.edited).toEqual([]);
       expect(fake.labels).toEqual([]);
@@ -232,7 +240,9 @@ describe("runReview", () => {
     const fake = makeFakeForge({ diffs: [diff] });
     ph.fake = fake;
     vi.mocked(review).mockRejectedValue(new Error("Reviewer returned an invalid response."));
-    expect(await runReview(job(), () => {}, { publish: true })).toMatchObject({ status: "failed" });
+    expect(await runReview(job(), () => {}, { analysis: "ai", publish: true })).toMatchObject({
+      status: "failed",
+    });
     expect(fake.addLabels).not.toHaveBeenCalled();
     expect(fake.submitReview).not.toHaveBeenCalled();
   });
@@ -287,7 +297,7 @@ describe("runReview", () => {
       ],
       summary: "ok",
     });
-    await runReview(job(), () => {}, { publish: true });
+    await runReview(job(), () => {}, { analysis: "ai", publish: true });
     expect(fake.inline).toHaveLength(0); // below default threshold 0.7
     expect(fake.labels).toContain("aether-review/clean");
   });

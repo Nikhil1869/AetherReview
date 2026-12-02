@@ -45,7 +45,7 @@ interface ReviewCliOptions {
 }
 
 const program = new Command();
-program.name("aetherreview").description("Local-first AI code reviewer").version("2.1.0");
+program.name("aetherreview").description("Local-first static code reviewer").version("2.1.0");
 
 program
   .command("review")
@@ -63,7 +63,7 @@ program
   .addOption(
     new Option(
       "--analysis <mode>",
-      "analysis engine (defaults to static when no reviewer is configured)",
+      "analysis engine (static by default; ai and hybrid are experimental)",
     ).choices(["static", "ai", "hybrid"]),
   )
   .addOption(new Option("--mode <mode>", "analysis engine").choices(["static", "ai", "hybrid"]))
@@ -160,7 +160,7 @@ program
     }
 
     const settings = reviewerSettings();
-    const analysis = opts.analysis ?? opts.mode ?? (reviewerConfigured() ? "ai" : "static");
+    const analysis = opts.analysis ?? opts.mode ?? "static";
     const endpoint = parseReviewerEndpoint(settings.baseUrl);
     if (analysis !== "static" && endpoint)
       console.error(`Reviewer endpoint for repository content: ${endpoint.origin}`);
@@ -210,6 +210,48 @@ program
   });
 
 program
+  .command("check-pr")
+  .description("Validate a GitHub pull_request event against fetched local Git objects")
+  .requiredOption("--event <file>", "GitHub event payload")
+  .requiredOption("--repository <owner/repo>", "trusted target repository")
+  .requiredOption("--merge-ref <ref>", "locally fetched GitHub synthetic merge ref")
+  .action(async (opts: { event: string; repository: string; mergeRef: string }) => {
+    const { open } = await import("node:fs/promises");
+    try {
+      const file = await open(opts.event, "r");
+      let payload: unknown;
+      try {
+        const buffer = Buffer.alloc(256 * 1024 + 1);
+        const { bytesRead } = await file.read(buffer);
+        if (bytesRead >= buffer.length) throw Error("GitHub event exceeded the input limit.");
+        payload = JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
+      } finally {
+        await file.close();
+      }
+      const { prSnapshotRequest, validatePrCheckout } = await import("../engine/prValidation.js");
+      const request = prSnapshotRequest(
+        process.env.GITHUB_EVENT_NAME ?? "",
+        opts.repository,
+        payload,
+      );
+      const result = await validatePrCheckout(
+        process.cwd(),
+        request,
+        opts.mergeRef,
+        AbortSignal.timeout(90_000),
+      );
+      console.log(result.summary);
+      if (result.status === "findings") process.exitCode = 2;
+      if (result.status === "inconclusive") process.exitCode = 1;
+    } catch {
+      console.log(
+        "# AetherReview · inconclusive\n\nThe event or Git objects could not be verified within the review limits.",
+      );
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command("status")
   .description("Connections + model")
   .action(() => {
@@ -234,8 +276,9 @@ program
 program
   .command("doctor")
   .description("Check Git, local settings and optional reviewer connectivity")
-  .option("--static", "check local static review prerequisites offline")
-  .action(async (opts: { static?: boolean }) => {
+  .option("--static", "check local static review prerequisites offline (default)")
+  .option("--model", "also probe the experimental reviewer endpoint")
+  .action(async (opts: { static?: boolean; model?: boolean }) => {
     console.log(
       `Node ${process.version} · static parser supports JS/JSX/TS/TSX and module variants`,
     );
@@ -254,7 +297,7 @@ program
     console.log(
       `Settings directory: ${settingsReadable} · output stream: ${process.stdout.writable ? "writable" : "unavailable"}`,
     );
-    if (opts.static) {
+    if (opts.static || !opts.model) {
       if (
         git.startsWith("Local Git snapshot unavailable") ||
         settingsReadable === "unreadable" ||
@@ -297,7 +340,7 @@ program
     console.log(
       JSON.stringify(
         {
-          defaultAnalysis: reviewerConfigured() ? "ai" : "static",
+          defaultAnalysis: "static",
           forgeContextConfigured: !!(
             process.env.AETHER_FORGE_SERVER && process.env.AETHER_FORGE_ROOT
           ),

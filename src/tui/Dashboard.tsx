@@ -66,9 +66,7 @@ export function Dashboard({
   const [tokenLimit, setTokenLimit] = useState(reviewTokenLimit());
   const [pendingPr, setPendingPr] = useState<{ number: number; publish: boolean } | null>(null);
   const [viewPr, setViewPr] = useState<number | null>(null);
-  const [preview, setPreview] = useState<Extract<ReviewOutcome, { status: "completed" }> | null>(
-    null,
-  );
+  const [preview, setPreview] = useState<Extract<ReviewOutcome, { result: unknown }> | null>(null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [watchTargets, setWatchTargets] = useState<string[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -206,8 +204,9 @@ export function Dashboard({
       setStatus(prNumber, { status: "running", detail: "fetching…" });
       void runReview({ forge: repo.forge, projectId: repo.projectId, prNumber }, reviewLog, {
         publish,
+        analysis: publish ? "ai" : "static",
       }).then((outcome) => {
-        if (outcome.status === "completed" && !publish) {
+        if ("result" in outcome && !publish) {
           setPreview(outcome);
           setPreviewIndex(0);
           setOverlay((current) => (current === "none" ? "preview" : current));
@@ -219,8 +218,7 @@ export function Dashboard({
 
   const startReview = useCallback(
     (prNumber: number, publish = false) => {
-      if (!reviewerConfigured()) {
-        // safety net — model is normally set once right after login
+      if (publish && !reviewerConfigured()) {
         setPendingPr({ number: prNumber, publish });
         setOverlay("model");
         return;
@@ -447,7 +445,8 @@ export function Dashboard({
       <Header />
       <Text color={DIM}>
         repo <Text color={ACCENT}>{repo.projectId}</Text> · {repo.forge}
-        {forgeUser ? ` ✓ ${forgeUser}` : ""} · model <Text color={ACCENT}>{model}</Text>
+        {forgeUser ? ` ✓ ${forgeUser}` : ""} · static previews · experimental model{" "}
+        <Text color={ACCENT}>{model}</Text>
       </Text>
       {endpoint ? <Text color={DIM}>review content sent to {endpoint.origin}</Text> : null}
       {watchTargets ? (

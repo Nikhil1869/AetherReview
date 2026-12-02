@@ -39,6 +39,10 @@ try {
       "-qm",
       "fixture",
     );
+  writeFileSync(
+    join(cwd, "package.json"),
+    JSON.stringify({ name: "forge-fixture", dependencies: { "fixture-parser": "1.0.0" } }),
+  );
   writeFileSync(join(cwd, "one.test.ts"), "// public test metadata\n");
   git("add", ".");
   commit();
@@ -53,7 +57,9 @@ try {
     git("ls-files", "--stage"),
     git("status", "--porcelain"),
     readFileSync(join(cwd, ".git", "index")).toString("hex"),
-    ...["one.ts", "two.js", "one.test.ts"].map((p) => readFileSync(join(cwd, p), "utf8")),
+    ...["one.ts", "two.js", "one.test.ts", "package.json"].map((p) =>
+      readFileSync(join(cwd, p), "utf8"),
+    ),
   ];
   const before = state();
   const invoke = (args, settings = env) => {
@@ -71,6 +77,8 @@ try {
   const enabled = invoke([...args, "json"]),
     j = JSON.parse(enabled.out);
   assert.equal(j.coverage.forgeContext.status, "available");
+  assert.equal(j.coverage.forgeContext.metadataIncomplete, false);
+  assert.deepEqual(j.coverage.forgeContext.directDependencies, ["fixture-parser"]);
   assert(j.coverage.forgeContext.paths.includes("one.test.ts"));
   assert.equal(j.result.findings.length, 2);
   assert.equal(j.headSha, head);
