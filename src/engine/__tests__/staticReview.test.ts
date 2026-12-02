@@ -37,6 +37,19 @@ describe("isolated TypeScript parser", () => {
       "const work = new Promise(\n async resolve => resolve(1));",
       2,
     ],
+    [
+      "rounded-integer-literal",
+      "no-loss-of-precision",
+      "const customerId =\n 18_014_398_509_481_985;",
+      2,
+    ],
+    ["invalid-typeof-comparison", "valid-typeof", "if (typeof widget ===\n undefined) abort();", 2],
+    [
+      "fresh-literal-comparison",
+      "no-constant-binary-expression",
+      "const same = (([])) !== cache;",
+      1,
+    ],
     ["duplicate-object-key", "no-dupe-keys", 'const settings = { 16: 1,\n ["16"]: 2 };', 2],
     ["invalid-typeof-comparison", "valid-typeof", 'if (typeof input ===\n "integer") handle();', 2],
     ["nan-comparison", "use-isnan", "function valid(n) {\n return n !== Number.NaN;\n}", 2],
@@ -75,11 +88,20 @@ describe("isolated TypeScript parser", () => {
       });
     },
   );
+  it("preserves exactly representable integers, ordinary decimals, BigInts and shadowed undefined", async () => {
+    const code = `function matches(undefined: string, value: unknown) {
+      return typeof value === undefined;
+    }
+    const values = [0.1, 18_014_398_509_481_984, 9007199254740993n, 4.5e20, 7.8e27, 1000000000000000128];`;
+    expect((await reviewSource(code)).findings).toEqual([]);
+  });
   it("preserves valid typeof results and prototype, accessor and dynamic property cases", async () => {
     const code = `
       const o = {__proto__: null, ["__proto__"]: 42, get key() { return 1; },
         set key(value: number) {}, [variable]: 1, other: 2};
       const good = typeof example === "bigint";
+      const coercion = (([])) == false;
+      const reference = (example) === cached;
       const runtime = typeof example === expectedType;
     `;
     expect((await reviewSource(code)).findings).toEqual([]);

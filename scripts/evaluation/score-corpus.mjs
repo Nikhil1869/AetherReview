@@ -16,6 +16,8 @@ const raw = read(filename)
 const dataset = JSON.parse(readFileSync(new URL("./eslint-corpus.json", import.meta.url), "utf8"));
 const cases = new Map(dataset.cases.map((c) => [c.id, c]));
 const oracleRules = new Map([
+  ["fresh-literal-comparison", "no-constant-binary-expression"],
+  ["rounded-integer-literal", "no-loss-of-precision"],
   ["duplicate-case", "no-duplicate-case"],
   ["sparse-array-initializer", "no-sparse-arrays"],
   ["duplicate-parameter", "no-dupe-args"],

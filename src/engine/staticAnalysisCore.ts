@@ -7,9 +7,14 @@ import { MAX_SOURCE_BYTES } from "./sourceBody.js";
 import type { FileDiff, Finding } from "./types.js";
 import { checkBehavior } from "./staticRules.js";
 
-const freshLiteral = (node: ts.Expression) =>
-  (ts.isArrayLiteralExpression(node) && !node.elements.length) ||
-  (ts.isObjectLiteralExpression(node) && !node.properties.length);
+function freshLiteral(node: ts.Expression): ts.Expression | undefined {
+  while (ts.isParenthesizedExpression(node)) node = node.expression;
+  if (
+    (ts.isArrayLiteralExpression(node) && !node.elements.length) ||
+    (ts.isObjectLiteralExpression(node) && !node.properties.length)
+  )
+    return node;
+}
 
 /** Parser-only adapter. The compiler receives in-memory source and never loads a project. */
 export async function analyzeStaticSource(
@@ -125,15 +130,19 @@ export async function analyzeStaticSource(
       if (
         ts.isBinaryExpression(node) &&
         (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
-          node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken) &&
-        (freshLiteral(node.left) || freshLiteral(node.right))
+          node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
       ) {
-        emit(
-          node,
-          "fresh-literal-comparison",
-          "Comparison with a fresh object or array",
-          "Strict equality with a newly allocated empty literal is always false. Strict inequality is always true if both operands finish evaluating.",
-        );
+        const literal = freshLiteral(node.left) ?? freshLiteral(node.right);
+        if (literal) {
+          const report = (anchor: ts.Node) =>
+            emit(
+              anchor,
+              "fresh-literal-comparison",
+              "Comparison with a fresh object or array",
+              "Strict equality with a newly allocated empty literal is always false. Strict inequality is always true if both operands finish evaluating.",
+            );
+          if (!report(literal)) report(node);
+        }
       }
       if (ts.isCaseBlock(node)) {
         const seen = new Set<string>();

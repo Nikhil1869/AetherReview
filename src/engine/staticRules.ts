@@ -14,7 +14,9 @@ function globalName(node: ts.Expression, name: string, program: ts.Program): boo
   for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
     if (ts.isWithStatement(parent)) return false;
   }
-  return !program.getTypeChecker().getSymbolAtLocation(node);
+  const checker = program.getTypeChecker();
+  const symbol = checker.getSymbolAtLocation(node);
+  return !symbol || (name === "undefined" && checker.isUndefinedSymbol(symbol));
 }
 
 function nanLiteral(expression: ts.Expression, program: ts.Program): ts.Node | undefined {
@@ -111,8 +113,41 @@ function completions(statement: ts.Statement, depth = 0): number {
   return Unknown;
 }
 
+// Bound the conversion and exponent expansion on untrusted source.
+function decimalInteger(raw: string): bigint | undefined {
+  const match = /^(0|[1-9]\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(raw);
+  if (!match) return;
+  const fraction = match[2] ?? "";
+  const scale = Number(match[3] ?? 0) - fraction.length;
+  if (scale < 0 || scale > 308) return;
+  return BigInt(match[1] + fraction) * 10n ** BigInt(scale);
+}
+
+function roundedInteger(node: ts.NumericLiteral): boolean {
+  if (node.end - node.getStart() > 128) return false;
+  const raw = node.getText().replaceAll("_", "");
+  const rounded = Number(raw);
+  if (!Number.isFinite(rounded) || !Number.isInteger(rounded) || Number.isSafeInteger(rounded))
+    return false;
+  const intended = decimalInteger(raw);
+  // A coarse decimal estimate can round-trip at its written precision even if
+  // the underlying binary value differs. Report only observable digit changes.
+  return (
+    intended !== undefined &&
+    intended !== BigInt(rounded) &&
+    intended !== decimalInteger(String(rounded))
+  );
+}
+
 /** Each rule identifies its anchor in the full AST. The caller checks the diff. */
 export function checkBehavior(node: ts.Node, program: ts.Program, emit: Emit): void {
+  if (ts.isNumericLiteral(node) && roundedInteger(node))
+    emit(
+      node,
+      "rounded-integer-literal",
+      "Number literal rounds to a different integer",
+      "The Number value differs from the integer written here. Use a BigInt or a string when the exact digits matter.",
+    );
   if (ts.isObjectLiteralExpression(node)) {
     const seen = new Set<string>();
     for (const p of node.properties) {
@@ -138,12 +173,16 @@ export function checkBehavior(node: ts.Node, program: ts.Program, emit: Emit): v
       : ts.isTypeOfExpression(right)
         ? left
         : undefined;
-    if (comparison && ts.isStringLiteralLike(comparison) && !typeofValues.has(comparison.text))
+    if (
+      comparison &&
+      ((ts.isStringLiteralLike(comparison) && !typeofValues.has(comparison.text)) ||
+        globalName(comparison, "undefined", program))
+    )
       emit(
         comparison,
         "invalid-typeof-comparison",
         "Comparison uses an invalid typeof result",
-        "The typeof operator never produces this string. Use the correct typeof result or test the value directly.",
+        "The typeof operator returns a string naming a JavaScript type. This operand cannot match any such result.",
       );
   }
   if (
