@@ -1,0 +1,85 @@
+{
+  "base": "51919473a490bd6730e5b379de73e6b7d34492b8",
+  "head": "a9f47d34b17835c87e39c1e60afa62b67aaef69d",
+  "baseline": [
+    {
+      "elapsedMs": 813,
+      "peakRssKiB": 63196,
+      "cpuMs": 624,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 751,
+      "peakRssKiB": 62768,
+      "cpuMs": 702,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 712,
+      "peakRssKiB": 62612,
+      "cpuMs": 640,
+      "status": 0,
+      "summary": "2.1.0"
+    }
+  ],
+  "staticReview": [
+    {
+      "elapsedMs": 14126,
+      "peakRssKiB": 119716,
+      "cpuMs": 3031,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 7692,
+      "peakRssKiB": 125512,
+      "cpuMs": 2843,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 8474,
+      "peakRssKiB": 118004,
+      "cpuMs": 2921,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    }
+  ],
+  "enriched": [
+    {
+      "elapsedMs": 9664,
+      "peakRssKiB": 127536,
+      "cpuMs": 2999,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · package.json, scripts/evaluation/ESLint-LICENSE.txt, scripts/evaluation/blind-data.mjs, scripts/evaluation/blind-metrics.mjs, scripts/evaluation/blind-predict.mjs, scripts/evaluation/blind-score.mjs, scripts/evaluation/blind.test.mjs, scripts/evaluation/capture.mjs, scripts/evaluation/cases.json, scripts/evaluation/eslint-corpus.json, scripts/evaluation/import-eslint.mjs, scripts/evaluation/measure-cache.mjs"
+    },
+    {
+      "elapsedMs": 8417,
+      "peakRssKiB": 128620,
+      "cpuMs": 3015,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · package.json, scripts/evaluation/ESLint-LICENSE.txt, scripts/evaluation/blind-data.mjs, scripts/evaluation/blind-metrics.mjs, scripts/evaluation/blind-predict.mjs, scripts/evaluation/blind-score.mjs, scripts/evaluation/blind.test.mjs, scripts/evaluation/capture.mjs, scripts/evaluation/cases.json, scripts/evaluation/eslint-corpus.json, scripts/evaluation/import-eslint.mjs, scripts/evaluation/measure-cache.mjs"
+    },
+    {
+      "elapsedMs": 11128,
+      "peakRssKiB": 121268,
+      "cpuMs": 2906,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · package.json, scripts/evaluation/ESLint-LICENSE.txt, scripts/evaluation/blind-data.mjs, scripts/evaluation/blind-metrics.mjs, scripts/evaluation/blind-predict.mjs, scripts/evaluation/blind-score.mjs, scripts/evaluation/blind.test.mjs, scripts/evaluation/capture.mjs, scripts/evaluation/cases.json, scripts/evaluation/eslint-corpus.json, scripts/evaluation/import-eslint.mjs, scripts/evaluation/measure-cache.mjs"
+    }
+  ]
+}

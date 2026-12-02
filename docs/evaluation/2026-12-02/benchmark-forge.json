@@ -1,0 +1,85 @@
+{
+  "base": "db08d5be0edf67545dc89289ce0eb0603ae4121a",
+  "head": "a5ef06b03e1ab2f7abd85e9aca7b58138840d265",
+  "baseline": [
+    {
+      "elapsedMs": 717,
+      "peakRssKiB": 65708,
+      "cpuMs": 639,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 570,
+      "peakRssKiB": 65740,
+      "cpuMs": 546,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 511,
+      "peakRssKiB": 65684,
+      "cpuMs": 562,
+      "status": 0,
+      "summary": "2.1.0"
+    }
+  ],
+  "staticReview": [
+    {
+      "elapsedMs": 5378,
+      "peakRssKiB": 129400,
+      "cpuMs": 2530,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 7138,
+      "peakRssKiB": 123656,
+      "cpuMs": 2765,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 6846,
+      "peakRssKiB": 129776,
+      "cpuMs": 3077,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    }
+  ],
+  "enriched": [
+    {
+      "elapsedMs": 9765,
+      "peakRssKiB": 126188,
+      "cpuMs": 3171,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · examples/sample-repositories/minimal-node/src/index.mjs, package.json, src/config/limits.mjs, src/config/repositories.mjs, src/core.mjs, src/prompts/index.mjs, src/resources/index.mjs, src/security/safety.mjs, src/tools/deployment-readiness.mjs, src/tools/detect-tech-stack.mjs, src/tools/list-project-files.mjs, src/tools/project-architecture.mjs"
+    },
+    {
+      "elapsedMs": 5718,
+      "peakRssKiB": 130588,
+      "cpuMs": 2671,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · examples/sample-repositories/minimal-node/src/index.mjs, package.json, src/config/limits.mjs, src/config/repositories.mjs, src/core.mjs, src/prompts/index.mjs, src/resources/index.mjs, src/security/safety.mjs, src/tools/deployment-readiness.mjs, src/tools/detect-tech-stack.mjs, src/tools/list-project-files.mjs, src/tools/project-architecture.mjs"
+    },
+    {
+      "elapsedMs": 5149,
+      "peakRssKiB": 129616,
+      "cpuMs": 1843,
+      "status": 0,
+      "summary": "PR #1 · a5ef06b03e1ab2f7abd85e9aca7b58138840d265 · passed",
+      "coverage": "Analyzed 13 of 13 selected JS/TS file\\(s\\). 13 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: available \\(bounded listing\\) · examples/sample-repositories/minimal-node/src/index.mjs, package.json, src/config/limits.mjs, src/config/repositories.mjs, src/core.mjs, src/prompts/index.mjs, src/resources/index.mjs, src/security/safety.mjs, src/tools/deployment-readiness.mjs, src/tools/detect-tech-stack.mjs, src/tools/list-project-files.mjs, src/tools/project-architecture.mjs"
+    }
+  ]
+}

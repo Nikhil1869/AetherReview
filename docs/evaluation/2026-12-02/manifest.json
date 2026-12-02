@@ -1,0 +1,14 @@
+{
+  "scope": "Known development and public regression. Benchmark files are historical comparisons with the CPU-only candidate build before final transitive dependency updates.",
+  "files": {
+    "adjudication.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "benchmark-ar.json": "b87c729510740f465ce0969c03ad8de86fcaca7f54588415d37a61d3eb4a7017",
+    "benchmark-forge.json": "16c495491249f74986e2f50be8b0f24a3b3c57c6cc82966296b7c2c1d17e03a1",
+    "scores.json": "66a7559b2670a50d42c6512bc6aea595ea3acb89a65d9b3d1e4da5a7a9e11c8a",
+    "static-batched.jsonl": "8ef60c09d93df30d0f1d4d4f0f0db5d586be87766c1d29b5afa029c201f9ffc3",
+    "static-individual.jsonl": "53a344b25af3121d840a175f04212d2a8a3a09b367e3f4f8341beae4e78308a6",
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570"
+  },
+  "implementation": "f440b26274e776591503666e6977f9e31f35f83d",
+  "workerArtifact": "723373dfe5696aa07877d8f1972dfe2c0dd665c694e16e34a9da7e260b085a76"
+}

@@ -1,6 +1,6 @@
 # Configuration
 
-On a fresh installation CLI previews use the static JS/TS analyzer. Explicit AI or hybrid mode defaults to local Ollama at `http://localhost:11434/v1` with `qwen2.5-coder:3b`. Select an installed model with `REVIEWER_MODEL`. Model downloads are manual. Selecting a hosted model requires configuring the provider endpoint. A shell key alone no longer selects Gemini or attaches that key to the default local endpoint. Existing stored key-only Gemini profiles retain their original destination.
+CLI previews default to the static JS/TS analyzer regardless of saved model settings. Legacy AI and hybrid modes are experimental. To exercise them, install a compatible `openai` SDK in the same npm prefix as AetherReview and select the mode explicitly. The legacy endpoint default is Ollama at `http://localhost:11434/v1` with `qwen2.5-coder:3b`. Select an installed model with `REVIEWER_MODEL`. Model downloads are manual. Selecting a hosted model requires configuring the provider endpoint. A shell key alone no longer selects Gemini or attaches that key to the default local endpoint. Existing stored key-only Gemini profiles retain their original destination.
 
 [← Docs index](./README.md)
 

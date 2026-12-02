@@ -5,24 +5,14 @@
 | `aetherreview`           | Open the forge dashboard in an interactive terminal                                    |
 | `aetherreview --version` | Print the executable version                                                           |
 | `aetherreview status`    | Show credential sources and the selected model                                         |
-| `aetherreview doctor`    | Check the reviewer's `/models` endpoint and look for the selected model                |
+| `aetherreview doctor`    | Check the local Git review prerequisites                                               |
 | `aetherreview reset`     | Remove the app's saved credentials, model settings and watcher logs after confirmation |
 
 Use `reset --yes` to confirm a reset from a noninteractive shell. Custom norm files live in a separate subdirectory of the app store and are retained.
 
-## Free local review with Ollama
+## CPU-only review
 
-With Ollama installed and running, download the local model once. In PowerShell, select the loopback endpoint for this session and run the diagnostic before reviewing staged changes.
-
-```powershell
-ollama pull qwen2.5-coder:3b
-$env:REVIEWER_BASE_URL = 'http://localhost:11434/v1'
-$env:REVIEWER_MODEL = 'qwen2.5-coder:3b'
-aetherreview doctor
-aetherreview review --staged
-```
-
-The model download requires internet access. Inference for this local tag runs on your machine without a provider API key. To disable Ollama cloud features, set `OLLAMA_NO_CLOUD=1` in the environment that starts the Ollama server. The AetherReview benchmark accepts only loopback endpoints. A review whose proposed findings all fail validation returns exit code 1. [Ollama FAQ](https://docs.ollama.com/faq) · [Measured results](p0-verification.md)
+Run `aetherreview review` inside a Git repository to check working-tree changes with the built-in JavaScript and TypeScript rules. The same engine handles staged changes and comparisons between commits. It works offline with no API keys or model setup. [Rule coverage and performance](cpu-only-release.md)
 
 ## Review targets
 
@@ -39,7 +29,7 @@ aetherreview review https://github.com/owner/repo/pull/42
 aetherreview review --forge gitlab --repo group/project --pr 12
 ```
 
-Branch comparisons use the two selected tips. Pass their merge-base commit with `--base` when you want a merge-base comparison. Use a GitLab link on the server configured with `GITLAB_URL`. Use `--publish` to authorize a remote review. The CLI reports the model endpoint on stderr, and remote previews still need permission to read the request and its patch.
+Branch comparisons use the two selected tips. Pass their merge-base commit with `--base` when you want a merge-base comparison. Use a GitLab link on the server configured with `GITLAB_URL`. Use `--analysis ai --publish` to authorize an experimental model-backed remote review. The CLI reports the model endpoint on stderr, and remote previews still need permission to read the request and its patch.
 
 Git reviews skip binary and metadata-only patches, submodule contents, and oversized untracked files. Unmerged index entries require conflict resolution before working-tree or staged review. Only the added side of source hunks can produce findings. The engine reports omitted patches in completed previews and declines publication when it knows the patch set is incomplete.
 
@@ -79,8 +69,8 @@ aetherreview review --base BASE_SHA --head HEAD_SHA --mode static --format markd
 aetherreview review --base BASE_SHA --head HEAD_SHA --mode static --format sarif
 ```
 
-`ui` opens the existing dashboard. The findings browser supports arrow keys or j/k to select a finding, / to search by path, title or rule, Enter to finish editing the query and q to exit. Running `doctor --static` checks Git availability in the repository, settings directory access and stdout locally. The existing `doctor` command additionally probes the configured model list. `--mode` is an alias for `--analysis`. Use explicit static mode for an offline review on a machine with a model configured.
+`ui` opens the existing dashboard. The findings browser supports arrow keys or j/k to select a finding, / to search by path, title or rule, Enter to finish editing the query and q to exit. Running `doctor --static` checks Git availability in the repository, settings directory access and stdout locally. Use `doctor --model` to explicitly probe the experimental model list. `--mode` is an alias for `--analysis`. Static mode is the default even on machines with saved model settings. The optional `--analysis ai|hybrid` modes use a separately installed OpenAI SDK. Normal installation and review require neither the SDK nor a model endpoint.
 
-To enrich a local review, set `AETHER_FORGE_SERVER` to the absolute path of a trusted installed MCP Forge `src/index.mjs` outside the inspected repository and `AETHER_FORGE_ROOT` to its approved Git root. The CLI starts a local stdio child, allowlists that root and invokes the repository listing tool. Keep control of the installed code and its dependencies. The adapter asks for at most 120 entries to depth five and retains up to 12 related paths. Working-tree metadata may differ from the selected commit. For loopback inference, unique relevant paths can supplement the normal context notes. This adapter reads no source contents from Forge and grants no analysis or publication permissions.
+To enrich a local review, set `AETHER_FORGE_SERVER` to the absolute path of a trusted installed MCP Forge `src/index.mjs` outside the inspected repository and `AETHER_FORGE_ROOT` to its approved Git root. The CLI starts a local stdio child, allowlists that root and invokes read-only listing, architecture and dependency metadata tools when discovered. Keep control of the installed code and its dependencies. The adapter asks for at most 120 entries to depth five and retains up to 12 related paths. Working-tree metadata may differ from the selected commit. For loopback inference, unique relevant paths can supplement the normal context notes. This adapter reads no source contents from Forge and grants no analysis or publication permissions.
 
 A local preview reports whether optional Forge metadata was available. Disconnection, an incompatible server or an invalid response leaves the direct review engine available. The JSON coverage fields include selected files after exclusions, supported file count, static analysis count when applicable, unsupported/deleted paths, mode, elapsed time and gate eligibility. The report distinguishes partial analysis from an empty completed result. Failed or skipped requests have a diagnostic message. `--fail-on` retains its existing CLI semantics. Future automated checks need the stronger [PR validation contract](github-actions-design.md).
