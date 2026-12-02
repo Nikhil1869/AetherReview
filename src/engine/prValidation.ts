@@ -22,7 +22,7 @@ export function prSnapshotRequest(eventName: string, expectedRepo: string, paylo
   const data = event.parse(payload);
   const pr = data.pull_request;
   if (
-    eventName !== "pull_request" ||
+    (eventName !== "pull_request" && eventName !== "pull_request_target") ||
     data.repository.full_name !== expectedRepo ||
     pr.base.repo.full_name !== expectedRepo ||
     pr.number !== data.number

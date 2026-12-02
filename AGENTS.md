@@ -120,7 +120,7 @@ node dist/cli.js review <a-real-PR-link>   # only with user consent — posts re
 
 When you change engine logic or touch a hard invariant, add or update the matching test under
 `src/**/__tests__/`. CI (`.github/workflows/ci.yml`) runs lint + format + typecheck + build +
-tests on Node 22/24 for every push/PR; `release.yml` publishes to npm on `v*` tags.
+tests on Node 22/24 for trusted pushes and manual candidate runs. Automatic PR validation runs the read-only static workflow from the trusted workflow revision.
 
 TUI can't run in non-TTY contexts; smoke-test components headlessly with
 `ink-testing-library` (`render(...)` → `lastFrame()`), via a throwaway `src/tui-smoke.tsx`

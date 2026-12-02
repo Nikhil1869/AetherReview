@@ -19,8 +19,11 @@ it("records a fork's exact identity and full Git object IDs", () => {
     sourceRepository: "fork/project",
   });
 });
+it("binds a trusted workflow event to the same PR objects", () => {
+  expect(prSnapshotRequest("pull_request_target", target, event)).toEqual(request);
+});
 it.each([
-  ["pull_request_target", target, event],
+  ["workflow_run", target, event],
   ["pull_request", "other/project", event],
   ["pull_request", target, { ...event, number: 9 }],
   ["pull_request", target, { ...event, pull_request: { ...pr, head: ref(target, "main") } }],

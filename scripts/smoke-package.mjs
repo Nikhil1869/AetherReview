@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -100,6 +100,7 @@ try {
       `missing from tarball: ${required}`,
     );
   }
+  const installStart = performance.now();
   await npmRun(
     installed,
     "install",
@@ -108,6 +109,7 @@ try {
     "--ignore-scripts",
     join(temp, filename),
   );
+  const coreInstallMs = Math.round(performance.now() - installStart);
   const binary = join(installed, "node_modules", "aether-review", "dist", "cli.js");
   await assert.rejects(readFile(join(installed, "node_modules", "openai", "package.json")), {
     code: "ENOENT",
@@ -153,7 +155,23 @@ try {
   await writeFile(join(repo, file), `${evidence}\n`);
   await git("add", file);
   const beforeDefault = requests.length;
-  const defaultReview = JSON.parse((await cli("review", "--staged", "--json")).stdout);
+  const resourceFile = join(temp, "core-usage.json");
+  const reviewStart = performance.now();
+  const { stdout } = await run(
+    process.execPath,
+    [
+      "--import",
+      new URL("./evaluation/resource-usage.mjs", import.meta.url).href,
+      binary,
+      "review",
+      "--staged",
+      "--json",
+    ],
+    { cwd: repo, env: { ...env, AETHER_EVAL_RESOURCE: resourceFile }, timeout: 15_000 },
+  );
+  const reviewMs = Math.round(performance.now() - reviewStart);
+  const usage = JSON.parse(await readFile(resourceFile, "utf8"));
+  const defaultReview = JSON.parse(stdout);
   assert.equal(defaultReview.coverage.analysis, "static");
   assert.equal(requests.length, beforeDefault);
   const { devDependencies } = JSON.parse(await readFile(join(project, "package.json"), "utf8"));
@@ -291,7 +309,9 @@ try {
   await npmRun(installed, "uninstall", "--no-audit", "--no-fund", "aether-review");
   await assert.rejects(readFile(binary), { code: "ENOENT" });
   process.stdout.write(
-    `Package bytes: ${size} packed, ${unpackedSize} unpacked.\n` +
+    `Packed one-file review: ${reviewMs} ms elapsed, ${Math.round((usage.userCpuUs + usage.systemCpuUs) / 1000)} ms CLI CPU, ${usage.peakRssKiB} KiB peak CLI RSS.\n` +
+      `Core install: ${coreInstallMs} ms (${process.platform}, ${process.arch}, ${process.version}).\n` +
+      `Package bytes: ${size} packed, ${unpackedSize} unpacked.\n` +
       "Packed CLI installed, ran local and read-only remote reviews, handled invalid output, and uninstalled.\n",
   );
 } finally {

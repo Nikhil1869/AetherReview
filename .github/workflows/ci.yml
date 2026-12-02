@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,16 +19,24 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify candidate checkout
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint
         run: npm run lint
@@ -50,3 +58,6 @@ jobs:
 
       - name: Clean-install smoke test
         run: npm run test:package
+
+      - name: Benchmark a fixed 17-file PR comparison
+        run: node scripts/evaluation/bench-pr.mjs . 51919473a490bd6730e5b379de73e6b7d34492b8 a9f47d34b17835c87e39c1e60afa62b67aaef69d
