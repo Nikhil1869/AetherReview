@@ -1,0 +1,56 @@
+{
+  "base": "51919473a490bd6730e5b379de73e6b7d34492b8",
+  "head": "a9f47d34b17835c87e39c1e60afa62b67aaef69d",
+  "baseline": [
+    {
+      "elapsedMs": 1501,
+      "peakRssKiB": 66824,
+      "cpuMs": 780,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 1339,
+      "peakRssKiB": 66656,
+      "cpuMs": 639,
+      "status": 0,
+      "summary": "2.1.0"
+    },
+    {
+      "elapsedMs": 1511,
+      "peakRssKiB": 66732,
+      "cpuMs": 764,
+      "status": 0,
+      "summary": "2.1.0"
+    }
+  ],
+  "staticReview": [
+    {
+      "elapsedMs": 20547,
+      "peakRssKiB": 113464,
+      "cpuMs": 3296,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 14884,
+      "peakRssKiB": 119280,
+      "cpuMs": 3406,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    },
+    {
+      "elapsedMs": 12089,
+      "peakRssKiB": 120324,
+      "cpuMs": 3421,
+      "status": 0,
+      "summary": "PR #1 · a9f47d34b17835c87e39c1e60afa62b67aaef69d · passed",
+      "coverage": "Analyzed 17 of 17 selected JS/TS file\\(s\\). 3 changed file\\(s\\) outside the JS/TS new-side scope, including deletions.",
+      "forge": "Forge working-tree context: off"
+    }
+  ]
+}

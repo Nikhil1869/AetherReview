@@ -1,0 +1,15 @@
+{
+  "scope": "Known development and public regression inputs. No private or unseen cases.",
+  "implementation": "b14a0d82b7fa7fdbf417a26779a4ed561802674f",
+  "workerArtifact": "fc1345012d7c89e61728825614b6a9323b4600ab85138755db64ba13be3d71c9",
+  "files": {
+    "adjudication.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "benchmark-ar.json": "359f2a9eeec84440dcbc82e1b769113e1803f559f8a15c6c281d0b9d14da7d7f",
+    "benchmark-forge.json": "f717caa7b7c795a183492a88aae1ecf0a44fb177561524708cbf74142fe61cc5",
+    "scores.json": "45ab0650a589b2327165b105e90afd194b036b754a816ccff45f13a40423ecf9",
+    "static-batched.jsonl": "c1a2c1c21743f0b3377ec11ce7bf87b84d72773c6174d1aa30b2a8286c14a454",
+    "static-individual.jsonl": "4e0b3732e6741ab28f376eea6c90a7a30ef97498b45c02471a83a2beb3c36d9c",
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570",
+    "scripts/evaluation/score-corpus.mjs": "3c9f4610706d28673144712f3dd1593e3c28eb4365bd8ea1b6224ef042cede85"
+  }
+}

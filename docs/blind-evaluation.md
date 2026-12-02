@@ -24,6 +24,8 @@ Development examples informed the implementation. The previously published rule-
 
 ## Freeze and predict
 
+For the CPU-only release, register exactly one static run with `analysis: "static"` and `inference: null`. The AI and hybrid instructions below apply to archived experimental protocols. No model service participates in this acceptance milestone.
+
 Use a dedicated clean clone on the independent runner, exact agreed commit, lockfile, Node version and a freshly built CLI. Record the reference and build fingerprint with the custodian. For AI and hybrid, record and verify the model file checksum, server binary version, alias, launch flags, sampling, CPU/GPU configuration and cold/warm policy locally. The predictor verifies the CLI fingerprint. The serving process and actual weights require independent verification; an endpoint's model alias alone cannot establish them.
 
 ```sh

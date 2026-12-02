@@ -1,5 +1,7 @@
 # CPU-only release candidate · December 2, 2026
 
+See the [subsequent PR acceptance investigation](pr-acceptance.md) for the updated workflow trust boundary, case-level misses and release decision.
+
 **Release hold.** The CLI now defaults to deterministic JavaScript and TypeScript review regardless of saved model settings. An ordinary installation never requires a model SDK, model server, accelerator, API key or subscription. The dashboard opens after forge sign-in and previews with the same static mode. Experimental AI and hybrid code and tests remain available through explicit selection and an optional peer dependency. The offline doctor is the default.
 
 ## PR check and rule coverage
