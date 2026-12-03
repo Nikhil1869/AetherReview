@@ -1,6 +1,6 @@
 # GitHub acceptance and independent quality verification
 
-**Release recommendation: hold.** The two questions for this milestone are whether a real GitHub job reports the right revision and whether the reviewer finds enough real defects. Local rehearsal covers event handling and source mapping. Hosted runs and an independently sealed corpus are still outstanding.
+**Release recommendation: hold.** The two questions for this milestone are whether a real GitHub job reports the right revision and whether the reviewer finds enough real defects. Local rehearsal covers event handling and source mapping. All six hosted baseline jobs subsequently passed on the exact December 2 SHA. The new local detection changes, live Fixit acceptance gate and independent evaluation are tracked in the [December 3 engineering report](detection-quality.md).
 
 ## Known misses at the preserved baseline
 

@@ -1,0 +1,22 @@
+{
+  "scope": "Public development and regression only",
+  "engineRevision": "859a2350a05eea11279f22d653341d1a39c9ce29",
+  "hostedBaseline": "aa7ad30bb8e4e62e2da44807b68576ab32dca11d",
+  "analysis": "static",
+  "inference": null,
+  "node": "v24.16.0",
+  "bundleSha256": "e2d1343df6d8029409ed40bffdf7c5f89038cc3baed5074580624ed5bf0488fe",
+  "files": {
+    "docs/evaluation/2026-12-03/adjudication.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "docs/evaluation/2026-12-03/benchmark-ar.json": "603f1000e48cea3f646863ce3d68e6cff972f8f68c8f498e4d2c252d54ee071f",
+    "docs/evaluation/2026-12-03/fixit/manifest.json": "1235b0fdfa0ea328d6de1394e71008af054573587f9052d62c2e606b755a15ed",
+    "docs/evaluation/2026-12-03/hosted-baseline.json": "efc994bea58630ab2b6e56fdf2072b23c369ab4bc3f1096d7451e0a121415fdd",
+    "docs/evaluation/2026-12-03/scores.json": "49859361302ce5aec05035560b5b4049f571d2bd392e3412c5c7feb7d5ca25f7",
+    "docs/evaluation/2026-12-03/static-batched.jsonl": "74cc5ce08bb0bd835184438c47c562b858cb0099785839cef9dcf15722cb2ba3",
+    "docs/evaluation/2026-12-03/static-individual.jsonl": "2ec475fe19f920a735f473ad6d19a47aa8305cfd920b6b4e41fc8ed47c67edbb",
+    "package-lock.json": "aee2e5d657888d3283dec3bddbd55d4d07bc1293b876b996f5283827305703b4",
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570",
+    "scripts/evaluation/run-corpus.mjs": "47f08efede8c1f0733ba1b9dadeb8e8b18f3bde5b35e8ed6146d04dd454a1eec",
+    "scripts/evaluation/score-corpus.mjs": "b2a0fe4690f6ed7b1a69e740b2a2a160869946b30e9ec2129e66c2b7f3ea95d5"
+  }
+}
