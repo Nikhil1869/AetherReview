@@ -50,6 +50,30 @@ describe("isolated TypeScript parser", () => {
       "const same = (([])) !== cache;",
       1,
     ],
+    [
+      "constant-binary-expression",
+      "no-constant-binary-expression",
+      "const result = (~flags) ?? defaults;",
+      1,
+    ],
+    [
+      "finally-transfer",
+      "no-unsafe-finally",
+      "function release() { try { work(); } finally {\nreturn fallback;\n} }",
+      2,
+    ],
+    [
+      "single-iteration-loop",
+      "no-unreachable-loop",
+      "while (ready()) { if (error) throw problem; else break; }",
+      1,
+    ],
+    [
+      "switch-fallthrough",
+      "no-fallthrough",
+      "switch (state) { case 1: notify();\ncase 2: close(); }",
+      2,
+    ],
     ["duplicate-object-key", "no-dupe-keys", 'const settings = { 16: 1,\n ["16"]: 2 };', 2],
     ["invalid-typeof-comparison", "valid-typeof", 'if (typeof input ===\n "integer") handle();', 2],
     ["nan-comparison", "use-isnan", "function valid(n) {\n return n !== Number.NaN;\n}", 2],
@@ -88,6 +112,19 @@ describe("isolated TypeScript parser", () => {
       });
     },
   );
+  it.each([
+    "let v; (v &&= use()) ?? fallback;",
+    "let v; (v ||= use()) ?? fallback;",
+    "let v; (v ??= use()) ?? fallback;",
+    "function f() {try {work()} finally { const g = () => { return 2; }; }}",
+    "function f() {try {work()} finally { local: { break local; } }}",
+    "outer: while(x) { for (;;) { if (ok) continue outer; break; } break; }",
+    "do { if (flag) break; } while(false);",
+    "switch(x){case 1: report(); /* fall through */ case 2: break;}",
+    "switch(x){case 1: if (flag) break; case 2: break;}",
+  ])("avoids unsupported flow claims in %s", async (code) => {
+    expect((await reviewSource(code)).findings).toEqual([]);
+  });
   it("preserves exactly representable integers, ordinary decimals, BigInts and shadowed undefined", async () => {
     const code = `function matches(undefined: string, value: unknown) {
       return typeof value === undefined;

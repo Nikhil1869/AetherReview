@@ -120,6 +120,7 @@ export async function validatePrCheckout(
   );
   const omittedFiles = selected.length - coverage.analyzed;
   const limited = coverage.findings.length > policy.maxFindings;
+  const truncatedPaths = new Set(coverage.findings.slice(policy.maxFindings).map((f) => f.file));
   const incomplete = omittedFiles > 0 || limited;
   const shared = {
     headSha: request.head,
@@ -133,6 +134,7 @@ export async function validatePrCheckout(
       supported: selected.length,
       unsupportedPaths: [],
       staticAnalyzed: coverage.analyzed,
+      staticCompletePaths: coverage.analyzedPaths.filter((path) => !truncatedPaths.has(path)),
       analysis: "static" as const,
       deterministicGate: !incomplete,
       durationMs: Date.now() - started,

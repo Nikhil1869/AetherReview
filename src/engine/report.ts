@@ -37,6 +37,8 @@ export function coverageText(c: NonNullable<ReviewOutcome["coverage"]>) {
   const lines = [
     `Selected ${c.selected} file(s) · JS/TS ${c.supported} · analysis ${c.analysis} · ${c.durationMs} ms · deterministic gate ${c.deterministicGate ? "eligible" : "ineligible"}`,
   ];
+  if (!c.deterministicGate && c.analysis === "static" && c.staticCompletePaths?.length)
+    lines.push("Complete static coverage: " + c.staticCompletePaths.join(", "));
   if (c.repository)
     lines.push(`Repository ${c.repository}${c.baseRevision ? " · base " + c.baseRevision : ""}`);
   if (c.unsupportedPaths?.length)

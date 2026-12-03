@@ -16,6 +16,10 @@ const raw = read(filename)
 const dataset = JSON.parse(readFileSync(new URL("./eslint-corpus.json", import.meta.url), "utf8"));
 const cases = new Map(dataset.cases.map((c) => [c.id, c]));
 const oracleRules = new Map([
+  ["constant-binary-expression", "no-constant-binary-expression"],
+  ["finally-transfer", "no-unsafe-finally"],
+  ["single-iteration-loop", "no-unreachable-loop"],
+  ["switch-fallthrough", "no-fallthrough"],
   ["fresh-literal-comparison", "no-constant-binary-expression"],
   ["rounded-integer-literal", "no-loss-of-precision"],
   ["duplicate-case", "no-duplicate-case"],
@@ -64,14 +68,21 @@ for (const split of ["development", "heldOut"]) {
     invalidDeliveredLocations: 0,
     deliveredEvidenceMismatches: 0,
   };
+  // Keep the original whole-review strict verdict. Report independent file
+  // coverage only when the predictions themselves contain those observations.
+  const fileCoverage = rows.every(
+    (r) => r.mode === "static" && Array.isArray(r.staticCompletePaths),
+  )
+    ? { incompleteCases: 0, correctCompleteCases: 0 }
+    : undefined;
   for (const r of rows) {
     const files = r.files ?? { "sample.js": r.id };
     const counts = new Map();
-    for (const id of Object.values(files)) {
+    for (const [path, id] of Object.entries(files)) {
       assert(!seen.has(id), "Duplicate case: " + id);
       assert.equal(cases.get(id)?.split, split);
       seen.add(id);
-      counts.set(id, { delivered: 0, credit: false });
+      counts.set(id, { path, delivered: 0, credit: false });
     }
     const inspect = (f) => {
       const c = cases.get(files[f?.file]);
@@ -152,8 +163,16 @@ for (const split of ["development", "heldOut"]) {
       if (entry.credit) m.defectsFound++;
       if (!positive && entry.delivered) m.negativeWithFinding++;
       if (!abstained && !positive && !entry.delivered) m.correctNegative++;
-      if (!abstained && (positive ? entry.credit && entry.delivered === 1 : !entry.delivered))
-        m.correctVerdicts++;
+      const correct = positive ? entry.credit && entry.delivered === 1 : !entry.delivered;
+      if (!abstained && correct) m.correctVerdicts++;
+      if (fileCoverage) {
+        if (
+          !["partial", "completed"].includes(r.status) ||
+          !r.staticCompletePaths.includes(entry.path)
+        )
+          fileCoverage.incompleteCases++;
+        else if (correct) fileCoverage.correctCompleteCases++;
+      }
     }
   }
   if (list) continue;
@@ -171,6 +190,7 @@ for (const split of ["development", "heldOut"]) {
       f1: ratio(2 * m.creditedFindings, 2 * m.creditedFindings + falseFindings + missed),
       falsePositiveRate: ratio(m.negativeWithFinding, m.negatives),
       strictAccuracy: ratio(m.correctVerdicts, m.cases),
+      fileCoverage,
       coverage: ratio(m.cases - m.abstained, m.cases),
       p50BatchMs: percentile(
         rows.map((r) => r.elapsedMs),

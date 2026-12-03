@@ -129,6 +129,7 @@ try {
         mode,
         status: result.status,
         incompleteStage: result.incompleteStage,
+        staticCompletePaths: result.coverage?.staticCompletePaths,
         elapsedMs,
         stats,
         findings: result.result?.findings,

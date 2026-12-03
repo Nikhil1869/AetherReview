@@ -93,6 +93,11 @@ async function analyzeChange(
     diagnostics.filter((f) => f.confidence >= norms.confidenceThreshold).length > kept.length
   )
     incompleteStage = "coverage";
+  const droppedPaths = new Set(
+    diagnostics
+      .filter((f) => f.confidence >= norms.confidenceThreshold && !kept.includes(f))
+      .map((f) => f.file),
+  );
   const outcome = completedReview(
     revision,
     kept,
@@ -106,6 +111,7 @@ async function analyzeChange(
       .filter((f) => !/\.[cm]?[jt]sx?$/i.test(f.newPath) || f.deletedFile)
       .map((f) => f.newPath),
     staticAnalyzed: mechanical?.analyzed,
+    staticCompletePaths: mechanical?.analyzedPaths.filter((path) => !droppedPaths.has(path)),
     analysis: mode,
     deterministicGate: mode === "static" && !outcome.omittedFiles && !incompleteStage,
     durationMs: Date.now() - started,
@@ -129,6 +135,7 @@ export interface ReviewCoverage {
   selected: number;
   supported: number;
   staticAnalyzed?: number;
+  staticCompletePaths?: string[];
   unsupportedPaths: string[];
   baseRevision?: string;
   repository?: string;

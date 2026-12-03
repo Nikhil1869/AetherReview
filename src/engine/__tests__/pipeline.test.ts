@@ -54,9 +54,46 @@ describe("runReview", () => {
       status: "partial",
       incompleteStage: "coverage",
       omittedFiles: 1,
+      coverage: { staticCompletePaths: ["a.ts"], deterministicGate: false },
       result: { findings: [] },
     });
     expect(fake.postStatus).not.toHaveBeenCalled();
+  });
+  it("contains a failed file read and retains an exact finding in a sibling", async () => {
+    const line = "const slots = [1,,2];";
+    const fake = makeFakeForge({
+      diffs: [diff, { ...diff, newPath: "b.ts", oldPath: "b.ts", diff: "@@ -0,0 +1 @@\n+" + line }],
+    });
+    ph.fake = fake;
+    vi.mocked(fake.getFile).mockImplementation(async (_, path) => {
+      if (path === "a.ts") throw Error("private read error");
+      return path === "b.ts" ? line : null;
+    });
+    const outcome = await runReview(job(), () => {}, { analysis: "static" });
+    expect(outcome).toMatchObject({
+      status: "partial",
+      omittedFiles: 1,
+      coverage: { staticCompletePaths: ["b.ts"], deterministicGate: false },
+      result: { findings: [{ file: "b.ts", line: 1, evidence: line }] },
+    });
+    expect(JSON.stringify(outcome)).not.toContain("private read error");
+  });
+  it("keeps files with withheld findings out of the complete-file list", async () => {
+    const line = "const slots = [1,,2];";
+    const fake = makeFakeForge({
+      diffs: [diff, { ...diff, newPath: "b.ts", oldPath: "b.ts", diff: "@@ -0,0 +1 @@\n+" + line }],
+    });
+    ph.fake = fake;
+    vi.mocked(fake.getFile).mockImplementation(async (_, path) => {
+      if (path === ".aetherreview.yml") return "max_findings: 0";
+      return path === "a.ts" ? "ctx\nadded\n" : line;
+    });
+    expect(await runReview(job(), () => {}, { analysis: "static" })).toMatchObject({
+      status: "partial",
+      incompleteStage: "coverage",
+      coverage: { staticAnalyzed: 2, staticCompletePaths: ["a.ts"], deterministicGate: false },
+      result: { findings: [] },
+    });
   });
   it("blocks publication of a model's partially validated response", async () => {
     const fake = makeFakeForge({ diffs: [diff] });

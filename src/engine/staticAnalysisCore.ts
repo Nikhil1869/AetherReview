@@ -5,6 +5,7 @@ import { sensitivePath, sensitiveText } from "./sensitiveSource.js";
 import { utf8Bytes } from "./utf8Bytes.js";
 import { MAX_SOURCE_BYTES } from "./sourceBody.js";
 import type { FileDiff, Finding } from "./types.js";
+import { checkControlFlow } from "./staticControlFlow.js";
 import { checkBehavior } from "./staticRules.js";
 
 function freshLiteral(node: ts.Expression): ts.Expression | undefined {
@@ -22,9 +23,10 @@ export async function analyzeStaticSource(
   read: (path: string) => Promise<string | null>,
   revision: string,
   signal?: AbortSignal,
+  profile: "review" | "snapshot" = "review",
 ) {
   const findings: Finding[] = [];
-  let analyzed = 0;
+  const analyzedPaths: string[] = [];
   let attempted = 0;
   for (const file of files) {
     signal?.throwIfAborted();
@@ -40,7 +42,13 @@ export async function analyzeStaticSource(
     )
       continue;
     attempted++;
-    const text = await read(path);
+    let text: string | null;
+    try {
+      text = await read(path);
+    } catch {
+      signal?.throwIfAborted();
+      continue;
+    }
     signal?.throwIfAborted();
     if (text === null || utf8Bytes(text) > MAX_SOURCE_BYTES || sensitiveText(text)) continue;
     const lines = text.split(/\r?\n/);
@@ -101,6 +109,7 @@ export async function analyzeStaticSource(
     while (stack.length) {
       const node = stack.pop()!;
       checkBehavior(node, program, emit);
+      if (profile === "review") checkControlFlow(node, emit);
       if (
         ts.isVariableDeclaration(node) &&
         node.initializer &&
@@ -169,7 +178,7 @@ export async function analyzeStaticSource(
         stack.push(child);
       });
     }
-    analyzed++;
+    analyzedPaths.push(path);
   }
-  return { findings, analyzed, total: files.length };
+  return { findings, analyzed: analyzedPaths.length, analyzedPaths, total: files.length };
 }

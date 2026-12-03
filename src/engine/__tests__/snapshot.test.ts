@@ -38,6 +38,14 @@ describe("snapshot analysis", () => {
       },
     ]);
   });
+  it("preserves the previously approved snapshot rule profile", async () => {
+    expect(
+      await analyzeSnapshot({ ...input, text: "const a = (~mask) ?? fallback;" }),
+    ).toMatchObject({
+      status: "complete",
+      findings: [],
+    });
+  });
   it.each([
     { path: "../a.ts" },
     { revision: "HEAD" },

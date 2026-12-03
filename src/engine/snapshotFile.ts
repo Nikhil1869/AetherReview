@@ -31,6 +31,8 @@ export async function inspectFile(
     [{ newPath: path, oldPath: path, diff, newFile: true, deletedFile: false }],
     async (name) => (name === path ? text : null),
     revision,
+    undefined,
+    "snapshot",
   );
   const findings = result.findings
     .filter((f) => f.evidence && f.evidence.length <= 512)
