@@ -1,0 +1,65 @@
+diff --git a/.github/workflows/aetherreview-static.yml b/.github/workflows/aetherreview-static.yml
+new file mode 100644
+index 0000000..3e2e5f1
+--- /dev/null
++++ b/.github/workflows/aetherreview-static.yml
+@@ -0,0 +1,59 @@
++name: AetherReview static PR review
++on:
++  pull_request_target:
++    types:
++      - opened
++      - reopened
++      - synchronize
++      - ready_for_review
++permissions:
++  contents: read
++concurrency:
++  group: aetherreview-pr-${{ github.event.pull_request.number }}
++  cancel-in-progress: true
++jobs:
++  static-review:
++    name: Static PR review
++    runs-on: ubuntu-latest
++    timeout-minutes: 8
++    steps:
++      - name: Check out the reviewer from the trusted workflow revision
++        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          repository: Nikhil1869/AetherReview
++          ref: aa7ad30bb8e4e62e2da44807b68576ab32dca11d
++          path: reviewer
++          persist-credentials: false
++      - name: Check out the target base for read-only context
++        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
++        with:
++          ref: ${{ github.event.pull_request.base.sha }}
++          path: target
++          fetch-depth: 0
++          persist-credentials: false
++      - name: Set up CPU runtime
++        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
++        with:
++          node-version: 24
++      - name: Install and build trusted reviewer tooling
++        working-directory: reviewer
++        run: |
++          npm ci --ignore-scripts --no-audit --no-fund
++          npm run build
++      - name: Fetch PR objects and produce the read-only check summary
++        working-directory: target
++        shell: bash
++        env:
++          PR_NUMBER: ${{ github.event.pull_request.number }}
++        run: |
++          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
++            printf '%s\n' '### AetherReview · invalid PR number' >> "$GITHUB_STEP_SUMMARY"
++            exit 1
++          fi
++          merge_ref=refs/aetherreview/event-merge
++          if ! git fetch --quiet --no-tags --no-recurse-submodules origin "refs/pull/$PR_NUMBER/merge:$merge_ref"; then
++            printf '%s\n' '### AetherReview · inconclusive' 'GitHub did not provide the public PR merge ref.' >> "$GITHUB_STEP_SUMMARY"
++            exit 1
++          fi
++          printf 'Reviewer commit `%s`\n\n' "$(git -C "$GITHUB_WORKSPACE/reviewer" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
++          node "$GITHUB_WORKSPACE/reviewer/dist/cli.js" check-pr --event "$GITHUB_EVENT_PATH" --repository "$GITHUB_REPOSITORY" --merge-ref "$merge_ref" >> "$GITHUB_STEP_SUMMARY"

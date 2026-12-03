@@ -3,3 +3,5 @@ coverage/
 node_modules/
 package-lock.json
 dist-analysis/
+# Byte-exact job summaries bound by the rehearsal manifest.
+docs/evaluation/2026-12-03/fixit/*-summary.md

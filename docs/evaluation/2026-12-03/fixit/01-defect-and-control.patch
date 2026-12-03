@@ -1,0 +1,18 @@
+diff --git a/aetherreview-acceptance/control.ts b/aetherreview-acceptance/control.ts
+new file mode 100644
+index 0000000..6683481
+--- /dev/null
++++ b/aetherreview-acceptance/control.ts
+@@ -0,0 +1,3 @@
++export function isText(value: unknown) {
++  return typeof value === "string";
++}
+diff --git a/aetherreview-acceptance/defect.ts b/aetherreview-acceptance/defect.ts
+new file mode 100644
+index 0000000..77ffa69
+--- /dev/null
++++ b/aetherreview-acceptance/defect.ts
+@@ -0,0 +1,3 @@
++export function isText(value: unknown) {
++  return typeof value === "text";
++}

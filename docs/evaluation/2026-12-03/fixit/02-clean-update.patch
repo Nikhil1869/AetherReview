@@ -1,0 +1,9 @@
+diff --git a/aetherreview-acceptance/defect.ts b/aetherreview-acceptance/defect.ts
+index 77ffa69..6683481 100644
+--- a/aetherreview-acceptance/defect.ts
++++ b/aetherreview-acceptance/defect.ts
+@@ -1,3 +1,3 @@
+ export function isText(value: unknown) {
+-  return typeof value === "text";
++  return typeof value === "string";
+ }

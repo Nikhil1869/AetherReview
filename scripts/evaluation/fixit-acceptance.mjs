@@ -6,16 +6,17 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import console from "node:console";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { project, sha, serialize } from "./blind-data.mjs";
 
-const [sourceArg, baseRef, destArg] = process.argv.slice(2);
+const [sourceArg, baseRef, destArg, reviewerArg] = process.argv.slice(2);
 assert(
   sourceArg && baseRef && destArg,
   "Supply the local Fixit checkout, trusted base ref and a new output directory",
 );
 const source = resolve(sourceArg),
-  dest = resolve(destArg);
+  dest = resolve(destArg),
+  reviewer = reviewerArg ? resolve(reviewerArg) : project;
 const temp = mkdtempSync(join(tmpdir(), "aether-fixit-"));
 const target = join(temp, "target");
 const env = Object.fromEntries(
@@ -51,24 +52,73 @@ try {
     git(source, ["remote", "get-url", "origin"]),
     /^https:\/\/github\.com\/Nikhil1869\/Fixit(?:\.git)?$/i,
   );
-  const base = git(source, ["rev-parse", "--verify", "--end-of-options", baseRef + "^{commit}"]);
-  const candidate = git(project, ["rev-parse", "HEAD"]);
-  const rawWorkflow = readFileSync(join(project, ".github/workflows/pr-static-review.yml"), "utf8");
+  const upstreamBase = git(source, [
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    baseRef + "^{commit}",
+  ]);
+  const candidate = git(reviewer, ["rev-parse", "HEAD"]);
+  assert.equal(
+    git(reviewer, ["status", "--porcelain", "--untracked-files=no"]),
+    "",
+    "Use a clean reviewer revision",
+  );
+  const rawWorkflow = readFileSync(
+    join(reviewer, ".github/workflows/pr-static-review.yml"),
+    "utf8",
+  );
   const workflow = parse(rawWorkflow);
   assert.deepEqual(Object.keys(workflow.on), ["pull_request_target"]);
   assert.deepEqual(workflow.permissions, { contents: "read" });
   const steps = workflow.jobs["static-review"].steps;
   assert.equal(steps[0].with.ref, "${{ github.workflow_sha }}");
-  const downstream = rawWorkflow.replace("ref: ${{ github.workflow_sha }}", "ref: " + candidate);
+  steps[0].with.ref = candidate;
+  workflow.jobs["static-review"].steps = steps.filter(
+    (step) => !["forge", "forge-install"].includes(step.id),
+  );
   const shell = steps.at(-1);
   assert.equal(shell["working-directory"], "target");
   assert.equal(shell.shell, "bash");
+  delete shell.env.FORGE_READY;
+  shell.run = shell.run.replace(
+    /^[ ]*if \[\[ "\$FORGE_READY" == success \]\]; then\n[^]*?^fi\n/m,
+    "",
+  );
+  const downstream = stringify(workflow, { lineWidth: 0 });
+  assert.doesNotMatch(downstream, /FORGE_READY|AETHER_FORGE_|mcp-forge/);
+  for (const step of workflow.jobs["static-review"].steps) {
+    if (step.uses) assert.match(step.uses, /^actions\/(?:checkout|setup-node)@[a-f0-9]{40}$/);
+    if (step.uses?.startsWith("actions/checkout@"))
+      assert.equal(step.with["persist-credentials"], false);
+  }
   git(temp, ["clone", "--quiet", "--shared", "--local", "--no-checkout", "--", source, target]);
   git(target, ["remote", "set-url", "origin", "."]);
-  symlinkSync(project, join(temp, "reviewer"), process.platform === "win32" ? "junction" : "dir");
+  symlinkSync(reviewer, join(temp, "reviewer"), process.platform === "win32" ? "junction" : "dir");
   const files = ["aetherreview-acceptance/defect.ts", "aetherreview-acceptance/control.ts"];
-  assert.equal(git(target, ["ls-tree", "--name-only", base, "--", "aetherreview-acceptance"]), "");
-  git(target, ["read-tree", base]);
+  const workflowPath = ".github/workflows/aetherreview-static.yml";
+  assert.equal(
+    git(target, [
+      "ls-tree",
+      "--name-only",
+      upstreamBase,
+      "--",
+      workflowPath,
+      "aetherreview-acceptance",
+    ]),
+    "",
+  );
+  git(target, ["read-tree", upstreamBase]);
+  const workflowBlob = git(target, ["hash-object", "-w", "--stdin"], downstream);
+  git(target, ["update-index", "--add", "--cacheinfo", "100644", workflowBlob, workflowPath]);
+  const base = git(target, [
+    "commit-tree",
+    git(target, ["write-tree", "--missing-ok"]),
+    "-p",
+    upstreamBase,
+    "-m",
+    "Trusted workflow installation fixture",
+  ]);
   const createHead = (parent, condition) => {
     for (const [i, file] of files.entries()) {
       const code =
@@ -122,7 +172,6 @@ try {
         ...env,
         GITHUB_EVENT_NAME: "pull_request_target",
         PR_NUMBER: "1",
-        FORGE_READY: "skipped",
         GITHUB_WORKSPACE: "..",
         GITHUB_STEP_SUMMARY: "../summary.md",
         GITHUB_EVENT_PATH: "../event.json",
@@ -157,6 +206,30 @@ try {
     "02-clean-update.patch",
     git(target, ["diff", "--no-ext-diff", "--no-textconv", defect, clean, "--", ...files]) + "\n",
   );
+  artifacts.set(
+    "00-install-static-workflow.patch",
+    git(target, [
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      upstreamBase,
+      base,
+      "--",
+      workflowPath,
+    ]) + "\n",
+  );
+  git(target, ["read-tree", upstreamBase]);
+  for (const [patch, expected] of [
+    ["00-install-static-workflow.patch", base],
+    ["01-defect-and-control.patch", defect],
+    ["02-clean-update.patch", clean],
+  ]) {
+    git(target, ["apply", "--cached", "--whitespace=error", "-"], artifacts.get(patch));
+    assert.equal(
+      git(target, ["write-tree", "--missing-ok"]),
+      git(target, ["rev-parse", expected + "^{tree}"]),
+    );
+  }
   artifacts.set("pr-static-review.yml", downstream);
   mkdirSync(dest);
   for (const [name, bytes] of artifacts) writeFileSync(join(dest, name), bytes, { flag: "wx" });
@@ -165,6 +238,7 @@ try {
     serialize({
       kind: "local rehearsal",
       repository: testRepo.full_name,
+      upstreamBase,
       base,
       candidate,
       syntheticDefectHead: defect,

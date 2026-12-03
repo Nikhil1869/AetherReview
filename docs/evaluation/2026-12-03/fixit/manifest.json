@@ -1,0 +1,18 @@
+{
+  "base": "cebdc49abae938d60b0168d97787658ecd249c01",
+  "candidate": "aa7ad30bb8e4e62e2da44807b68576ab32dca11d",
+  "files": {
+    "00-install-static-workflow.patch": "48df2b66aeb948567782b7508a7fc7a7ded20ffd6d08e1a2b861bc4185663cb5",
+    "01-defect-and-control.patch": "10c5ef5d87ac6fbf312bbafd994d9ecd992df911586d5c94dd7849b30683821e",
+    "02-clean-update.patch": "d0e11a97cfe2bab78c98343e44cb04416b265b7ba2ba7c32c368e25e7e732211",
+    "clean-summary.md": "7f69ef22e0eb17078a6639688e5822191e1266622b99f0b78e9474ba7e2dfcc0",
+    "defect-summary.md": "f08169970c17559b72d5d4a50d3d850038f7cd4c3a1d1c8cc4c4f337dae142e3",
+    "pr-static-review.yml": "bd3cc24517df929803398f7a533dba30bec5ebffedb82e3de5e47ef90bf44fa4",
+    "stale-summary.md": "d9588a92d9f98457de83fa9a954da66abea77665964293e61ebe527cb1bb9175"
+  },
+  "kind": "local rehearsal",
+  "repository": "Nikhil1869/Fixit",
+  "syntheticCleanHead": "ab1db019b9f8108659cbab080aa4311da006a54b",
+  "syntheticDefectHead": "56b239b6ecdc9ea8b218d851a4c2ae0424fe642d",
+  "upstreamBase": "8db2fe30d84b330c9afdc19cbc7bf6bda5e33c8c"
+}
