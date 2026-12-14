@@ -1,0 +1,101 @@
+diff --git a/.github/workflows/aetherreview-static.yml b/.github/workflows/aetherreview-static.yml
+index bb325cc..fa0ecdd 100644
+--- a/.github/workflows/aetherreview-static.yml
++++ b/.github/workflows/aetherreview-static.yml
+@@ -1,6 +1,6 @@
+ name: AetherReview static PR review
+ on:
+-  pull_request_target:
++  pull_request:
+     types:
+       - opened
+       - reopened
+@@ -17,7 +17,7 @@ jobs:
+     runs-on: ubuntu-latest
+     timeout-minutes: 8
+     steps:
+-      - name: Check out the reviewer from the trusted workflow revision
++      - name: Check out the pinned reviewer
+         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+         with:
+           repository: Nikhil1869/AetherReview
+@@ -27,7 +27,7 @@ jobs:
+       - name: Check out the target base for read-only context
+         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+         with:
+-          ref: ${{ github.event.pull_request.base.sha }}
++          ref: ${{ github.event.pull_request.base.sha || 'missing-event-base' }}
+           path: target
+           fetch-depth: 0
+           persist-credentials: false
+@@ -38,22 +38,61 @@ jobs:
+       - name: Install and build trusted reviewer tooling
+         working-directory: reviewer
+         run: |
++          test "$(git rev-parse HEAD)" = e9a2ad5dca42b7bce37d43c1fb2f2091b24c2431
+           npm ci --ignore-scripts --no-audit --no-fund
+           npm run build
++      - name: Report setup failure
++        if: failure()
++        run: echo '### AetherReview · inconclusive (setup failed)' >> "$GITHUB_STEP_SUMMARY"
+       - name: Fetch PR objects and produce the read-only check summary
+         working-directory: target
+         shell: bash
+         env:
+           PR_NUMBER: ${{ github.event.pull_request.number }}
++          BASE_SHA: ${{ github.event.pull_request.base.sha }}
++          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
++          WORKFLOW_SHA: ${{ github.workflow_sha }}
++          GIT_TERMINAL_PROMPT: "0"
+         run: |
+-          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+-            printf '%s\n' '### AetherReview · invalid PR number' >> "$GITHUB_STEP_SUMMARY"
++          set -euo pipefail
++          inconclusive() {
++            printf '### AetherReview · inconclusive\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+             exit 1
+-          fi
++          }
++          trap 'inconclusive "Unable to verify the review snapshot."' ERR
++          [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
++          [[ "$GITHUB_REF" == "refs/pull/$PR_NUMBER/merge" ]]
++          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$WORKFLOW_SHA" == "$GITHUB_SHA" ]]
++          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
++          [[ "$(git rev-parse HEAD)" == "$BASE_SHA" ]]
++          reviewer=$(git -C "$GITHUB_WORKSPACE/reviewer" rev-parse HEAD)
++          [[ "$reviewer" == e9a2ad5dca42b7bce37d43c1fb2f2091b24c2431 ]]
++          base_ref="refs/heads/$GITHUB_BASE_REF"
++          head_ref="refs/pull/$PR_NUMBER/head"
++          git check-ref-format "$base_ref"
++          current_refs() {
++            local refs
++            refs=$(git ls-remote --refs origin "$base_ref" "$head_ref" "$GITHUB_REF") || return 1
++            grep -Fxq "$BASE_SHA"$'\t'"$base_ref" <<< "$refs" &&
++              grep -Fxq "$HEAD_SHA"$'\t'"$head_ref" <<< "$refs" &&
++              grep -Fxq "$GITHUB_SHA"$'\t'"$GITHUB_REF" <<< "$refs"
++          }
+           merge_ref=refs/aetherreview/event-merge
+-          if ! git fetch --quiet --no-tags --no-recurse-submodules origin "refs/pull/$PR_NUMBER/merge:$merge_ref"; then
+-            printf '%s\n' '### AetherReview · inconclusive' 'GitHub did not provide the public PR merge ref.' >> "$GITHUB_STEP_SUMMARY"
+-            exit 1
+-          fi
+-          printf 'Reviewer commit `%s`\n\n' "$(git -C "$GITHUB_WORKSPACE/reviewer" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+-          node "$GITHUB_WORKSPACE/reviewer/dist/cli.js" check-pr --event "$GITHUB_EVENT_PATH" --repository "$GITHUB_REPOSITORY" --merge-ref "$merge_ref" >> "$GITHUB_STEP_SUMMARY"
++          git fetch --quiet --no-tags --no-recurse-submodules origin "$GITHUB_REF:$merge_ref"
++          [[ "$(git rev-list --parents -n 1 "$merge_ref")" == "$GITHUB_SHA $BASE_SHA $HEAD_SHA" ]]
++          current_refs || inconclusive "The base, head or merge ref is stale or unavailable."
++          git diff --quiet --no-ext-diff --no-textconv "$BASE_SHA" "$GITHUB_SHA" -- .github/workflows ||
++            inconclusive "Workflow changes require independent review."
++          report=$(mktemp "$RUNNER_TEMP/aetherreview.XXXXXXXX")
++          trap 'rm -f "$report"' EXIT
++          status=0
++          node "$GITHUB_WORKSPACE/reviewer/dist/cli.js" check-pr --event "$GITHUB_EVENT_PATH" \
++            --repository "$GITHUB_REPOSITORY" --merge-ref "$merge_ref" > "$report" || status=$?
++          current_refs || inconclusive "Refs changed during analysis or could not be confirmed."
++          [[ -s "$report" && "$status" -le 2 ]] || inconclusive "Reviewer unavailable."
++          {
++            printf '### Advisory static review\n\nReviewer %s\n\nWorkflow %s\n\nSynthetic merge %s\n\nEvent base %s\n\nPR head %s\n\n' \
++              "$reviewer" "$WORKFLOW_SHA" "$GITHUB_SHA" "$BASE_SHA" "$HEAD_SHA"
++            cat "$report"
++          } >> "$GITHUB_STEP_SUMMARY"
++          exit "$status"
