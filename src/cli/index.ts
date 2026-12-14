@@ -215,41 +215,58 @@ program
   .requiredOption("--event <file>", "GitHub event payload")
   .requiredOption("--repository <owner/repo>", "trusted target repository")
   .requiredOption("--merge-ref <ref>", "locally fetched GitHub synthetic merge ref")
-  .action(async (opts: { event: string; repository: string; mergeRef: string }) => {
-    const { open } = await import("node:fs/promises");
-    try {
-      const file = await open(opts.event, "r");
-      let payload: unknown;
+  .option("--github-snapshot", "Bind the event to the verified GitHub runner revisions")
+  .action(
+    async (opts: {
+      event: string;
+      repository: string;
+      mergeRef: string;
+      githubSnapshot?: boolean;
+    }) => {
+      const { open } = await import("node:fs/promises");
       try {
-        const buffer = Buffer.alloc(256 * 1024 + 1);
-        const { bytesRead } = await file.read(buffer);
-        if (bytesRead >= buffer.length) throw Error("GitHub event exceeded the input limit.");
-        payload = JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
-      } finally {
-        await file.close();
+        const file = await open(opts.event, "r");
+        let payload: unknown;
+        try {
+          const buffer = Buffer.alloc(256 * 1024 + 1);
+          const { bytesRead } = await file.read(buffer);
+          if (bytesRead >= buffer.length) throw Error("GitHub event exceeded the input limit.");
+          payload = JSON.parse(buffer.subarray(0, bytesRead).toString("utf8"));
+        } finally {
+          await file.close();
+        }
+        const { prSnapshotRequest, validatePrCheckout, matchesRunner } =
+          await import("../engine/prValidation.js");
+        const request = prSnapshotRequest(
+          process.env.GITHUB_EVENT_NAME ?? "",
+          opts.repository,
+          payload,
+        );
+        if (
+          opts.githubSnapshot &&
+          (!matchesRunner(request, payload, process.env) || !/^[a-f0-9]{40}$/.test(opts.mergeRef))
+        ) {
+          console.log("# AetherReview · inconclusive\n\nSTALE_EVENT");
+          process.exitCode = 1;
+          return;
+        }
+        const result = await validatePrCheckout(
+          process.cwd(),
+          request,
+          opts.mergeRef,
+          AbortSignal.timeout(90_000),
+        );
+        console.log(result.summary);
+        if (result.status === "findings") process.exitCode = 2;
+        if (result.status === "inconclusive") process.exitCode = 1;
+      } catch {
+        console.log(
+          "# AetherReview · inconclusive\n\nUNSUPPORTED_SNAPSHOT — The event or Git objects could not be verified within the review limits.",
+        );
+        process.exitCode = 1;
       }
-      const { prSnapshotRequest, validatePrCheckout } = await import("../engine/prValidation.js");
-      const request = prSnapshotRequest(
-        process.env.GITHUB_EVENT_NAME ?? "",
-        opts.repository,
-        payload,
-      );
-      const result = await validatePrCheckout(
-        process.cwd(),
-        request,
-        opts.mergeRef,
-        AbortSignal.timeout(90_000),
-      );
-      console.log(result.summary);
-      if (result.status === "findings") process.exitCode = 2;
-      if (result.status === "inconclusive") process.exitCode = 1;
-    } catch {
-      console.log(
-        "# AetherReview · inconclusive\n\nThe event or Git objects could not be verified within the review limits.",
-      );
-      process.exitCode = 1;
-    }
-  });
+    },
+  );
 
 program
   .command("status")

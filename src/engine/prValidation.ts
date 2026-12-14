@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ReviewOutcome } from "./pipeline.js";
 import { readLocalChanges } from "./localGit.js";
@@ -36,6 +37,26 @@ export function prSnapshotRequest(eventName: string, expectedRepo: string, paylo
     sourceRepository: pr.head.repo.full_name,
     fork: pr.head.repo.full_name !== expectedRepo,
   };
+}
+
+/** Match the payload to the runner identities checked by the pinned workflow. */
+export function matchesRunner(
+  request: ReturnType<typeof prSnapshotRequest>,
+  payload: unknown,
+  env: NodeJS.ProcessEnv,
+) {
+  const base = z
+    .object({ pull_request: z.object({ base: z.object({ ref: z.string().min(1) }) }) })
+    .safeParse(payload);
+  return (
+    base.success &&
+    env.GITHUB_EVENT_NAME === "pull_request" &&
+    request.repository === env.GITHUB_REPOSITORY &&
+    String(request.number) === env.PR_NUMBER &&
+    base.data.pull_request.base.ref === env.GITHUB_BASE_REF &&
+    request.base === env.BASE_SHA &&
+    request.head === env.HEAD_SHA
+  );
 }
 
 /** The trusted caller must resolve the event's merge base and apply an independently pinned policy. */
@@ -107,9 +128,15 @@ export async function validatePrCheckout(
   }
   const started = Date.now();
   const diff = reviewDiff(selected, policy.maxPatchChars);
+  const evidence = new Map<string, string>();
+  const digest = (text: string) => createHash("sha256").update(text).digest("hex");
   const coverage = await analyzeStatic(
     diff.files,
-    (path) => source.getFile(source.root, path),
+    async (path) => {
+      const text = await source.getFile(source.root, path);
+      if (text !== null) evidence.set(path, digest(text));
+      return text;
+    },
     request.head,
     signal,
   );
@@ -118,6 +145,22 @@ export async function validatePrCheckout(
     selected.map((file) => file.newPath),
     signal,
   );
+  // Bind the buffered verdict to a second verified read. Never emit a stale
+  // finding if an object disappears or its content changes during analysis.
+  for (const path of coverage.analyzedPaths) {
+    signal?.throwIfAborted();
+    const text = await source.getFile(source.root, path);
+    if (text === null || digest(text) !== evidence.get(path)) {
+      return {
+        status: "inconclusive" as const,
+        summary:
+          "# AetherReview · inconclusive\n\n" +
+          (source.sourceErrors.has("MISSING_GIT_OBJECT")
+            ? "MISSING_GIT_OBJECT"
+            : "INVALID_SOURCE_DIGEST"),
+      };
+    }
+  }
   const omittedFiles = selected.length - coverage.analyzed;
   const limited = coverage.findings.length > policy.maxFindings;
   const truncatedPaths = new Set(coverage.findings.slice(policy.maxFindings).map((f) => f.file));
@@ -147,5 +190,9 @@ export async function validatePrCheckout(
     ? { ...shared, status: "partial", incompleteStage: "coverage" }
     : { ...shared, status: "completed" };
   const check = summarizePrValidation(request, source.baseSha ?? "", true, outcome, "warning");
+  if (incomplete) {
+    const codes = [...source.sourceErrors];
+    check.summary += "\n\n" + (codes.length ? codes.join(", ") : "UNSUPPORTED_SNAPSHOT");
+  }
   return { ...check, outcome };
 }

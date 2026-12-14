@@ -1,5 +1,11 @@
-import { it, expect } from "vitest";
-import { prSnapshotRequest, summarizePrValidation } from "../prValidation.js";
+import { it, expect, vi } from "vitest";
+import * as localGit from "../localGit.js";
+import {
+  validatePrCheckout,
+  matchesRunner,
+  prSnapshotRequest,
+  summarizePrValidation,
+} from "../prValidation.js";
 import type { ReviewOutcome } from "../pipeline.js";
 import type { Finding } from "../types.js";
 
@@ -31,6 +37,56 @@ it.each([
 ] as const)("rejects untrusted event selection", (kind, allowed, input) => {
   expect(() => prSnapshotRequest(kind, allowed, input)).toThrow();
 });
+const runner = {
+  GITHUB_EVENT_NAME: "pull_request",
+  GITHUB_REPOSITORY: target,
+  PR_NUMBER: "7",
+  GITHUB_BASE_REF: "main",
+  HEAD_SHA: head,
+  BASE_SHA: base,
+};
+const payload = { ...event, pull_request: { ...pr, base: { ...pr.base, ref: "main" } } };
+it("binds fork payloads to the runner base branch and exact event identity", () => {
+  expect(matchesRunner(request, payload, runner)).toBe(true);
+  expect(matchesRunner(request, event, runner)).toBe(false);
+});
+it.each(Object.keys(runner))("rejects a different runner %s", (field) => {
+  expect(matchesRunner(request, payload, { ...runner, [field]: "other" })).toBe(false);
+});
+
+it("discards the buffered verdict if verified bytes change before reporting", async () => {
+  const getFile = vi
+    .fn()
+    .mockResolvedValueOnce("const a = [1,,2];\n")
+    .mockResolvedValueOnce("const a = [1,2];\n");
+  const read = vi.spyOn(localGit, "readLocalChanges").mockResolvedValue({
+    root: ".",
+    headSha: head,
+    baseSha: base,
+    getFile,
+    sourceErrors: new Set(),
+    searchBlobs: async () => [],
+    diffs: [
+      {
+        newFile: true,
+        deletedFile: false,
+        oldPath: "a.ts",
+        newPath: "a.ts",
+        diff: "@@ -0,0 +1 @@\n+const a = [1,,2];\n",
+      },
+    ],
+  });
+  try {
+    const result = await validatePrCheckout(".", request, "c".repeat(40));
+    expect(getFile).toHaveBeenCalledTimes(2);
+    expect(result.status).toBe("inconclusive");
+    expect(result.summary).toContain("INVALID_SOURCE_DIGEST");
+    expect(result.summary).not.toContain("a.ts:1");
+  } finally {
+    read.mockRestore();
+  }
+});
+
 const clean = (): Extract<ReviewOutcome, { status: "completed" }> => ({
   status: "completed",
   headSha: head,

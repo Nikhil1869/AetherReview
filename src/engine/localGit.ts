@@ -187,6 +187,7 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
   let headSha = target.mode === "staged" ? "index" : "working-tree";
   let revisions: string[];
   let baseSha: string | undefined;
+  let verifiedMerge: string | undefined;
   if (target.mode === "compare") {
     const base = await resolveCommit(target.base);
     headSha = await resolveCommit(target.head ?? "HEAD");
@@ -195,6 +196,7 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
         throw Error("PR comparison requires the exact event object IDs.");
       if (target.mergeRef) {
         const merge = await resolveCommit(target.mergeRef);
+        verifiedMerge = merge;
         const parents = (await git(["rev-list", "--parents", "-n", "1", merge]))?.trim();
         if (parents !== `${merge} ${base} ${headSha}`)
           throw Error("The fetched PR merge ref does not match the event base and head.");
@@ -292,6 +294,7 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
     }
   }
 
+  const sourceErrors = new Set<"INVALID_SOURCE_DIGEST" | "MISSING_GIT_OBJECT">();
   const getFile = async (_project: string, path: string) => {
     if (
       isAbsolute(path) ||
@@ -316,16 +319,40 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
       ).exec(entry ?? "");
       if (!match || match[2] !== path || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(match[1]))
         return null;
+      if (verifiedMerge) {
+        // A base-side edit can produce a different merged blob even when the
+        // parents are correct. Do not attribute that content to the PR head.
+        const merged = await git([
+          "--literal-pathspecs",
+          "ls-tree",
+          "-z",
+          verifiedMerge,
+          "--",
+          path,
+        ]);
+        if (merged !== entry) {
+          sourceErrors.add("INVALID_SOURCE_DIGEST");
+          return null;
+        }
+      }
       const object = await git(["cat-file", "blob", match[1]], {
         acceptedExitCodes: [1, 128],
         maxBuffer: MAX_FILE_BYTES,
       });
-      if (object === null || object.includes("\0")) return null;
+      if (object === null) {
+        sourceErrors.add("MISSING_GIT_OBJECT");
+        return null;
+      }
+      if (object.includes("\0")) return null;
       const digest = createHash(match[1].length === 40 ? "sha1" : "sha256")
         .update("blob " + Buffer.byteLength(object) + "\0")
         .update(object)
         .digest("hex");
-      return digest === match[1] ? object : null;
+      if (digest !== match[1]) {
+        sourceErrors.add("INVALID_SOURCE_DIGEST");
+        return null;
+      }
+      return object;
     } catch {
       return null;
     }
@@ -335,6 +362,7 @@ export async function readLocalChanges(cwd: string, target: LocalTarget, signal?
     headSha,
     baseSha,
     diffs,
+    sourceErrors,
     getFile,
     async searchBlobs() {
       return [];

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +72,130 @@ describe("readLocalChanges", { timeout: 30_000 }, () => {
     expect(await readFile(join(repo, "feature.ts"), "utf8")).toContain("[1, 2]");
     await expect(validatePrCheckout(repo, request, head)).rejects.toThrow("does not match");
   });
+  it("rejects a merged file with different bytes while preserving a verified sibling", async () => {
+    git("commit", "--allow-empty", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    await put("good.ts", "const x = [1,,2];\n");
+    await put("changed.ts", "const y = [1,,2];\n");
+    git("add", ".");
+    git("commit", "-qm", "head");
+    const head = git("rev-parse", "HEAD");
+    await put("changed.ts", "const y = [1,2];\n");
+    git("add", "changed.ts");
+    const merge = git("commit-tree", git("write-tree"), "-p", base, "-p", head, "-m", "merge");
+    const report = await validatePrCheckout(
+      repo,
+      {
+        number: 7,
+        repository: "org/project",
+        sourceRepository: "org/project",
+        fork: false,
+        base,
+        head,
+      },
+      merge,
+    );
+    expect(report.status).toBe("inconclusive");
+    expect(report.summary).toContain("INVALID_SOURCE_DIGEST");
+    expect(report.summary).toContain("Analyzed 1 of 2");
+    expect(report.summary).toContain("good.ts:1");
+    expect(report.summary).not.toContain("changed.ts:1");
+  });
+
+  it.each(["same", "metadata", "tree", "base", "head", "late", "late-tree", "missing"] as const)(
+    "checks GitHub merge equivalence with local Git objects (%s)",
+    async (kind) => {
+      await mkdir(join(repo, ".github", "workflows"), { recursive: true });
+      await put(".github/workflows/test.yml", "name: fixture\n");
+      git("add", ".");
+      git("commit", "-qm", "base");
+      const base = git("rev-parse", "HEAD");
+      const oldTree = git("write-tree");
+      await put("file.ts", "const a = 1;\n");
+      git("add", ".");
+      const tree = git("write-tree");
+      const make = (message: string, treeId: string, ...parents: string[]) =>
+        git("commit-tree", treeId, ...parents.flatMap((p) => ["-p", p]), "-m", message);
+      const head = make("head", tree, base);
+      const other = make("other", tree, base);
+      const event = make("event", tree, base, head);
+      const live =
+        kind === "same"
+          ? event
+          : make(
+              "rebuilt",
+              kind === "tree" ? oldTree : tree,
+              kind === "base" ? other : base,
+              kind === "head" ? other : head,
+            );
+      const changed = make("changed", oldTree, base, head);
+      git("clone", "--quiet", "--no-checkout", "--local", ".", "../reviewer");
+      git("remote", "add", "origin", "https://github.com/org/project");
+      git("update-ref", "refs/pull/7/head", head);
+      if (kind !== "missing") git("update-ref", "refs/pull/7/merge", live);
+      // Keep network calls local and simulate a ref change while the CLI is running.
+      const stub = `git() {
+        if [[ "$1" == fetch || "$1" == ls-remote ]]; then
+          local args=("$@")
+          command git "\${args[@]/#origin/.}"
+        else
+          command git "$@"
+        fi
+      }
+      node() {
+        echo "buffered"
+        ${kind === "late" ? "git update-ref refs/heads/main " + other : kind === "late-tree" ? "git update-ref refs/pull/7/merge " + changed : ":"}
+      }\n`;
+      const script = await readFile(
+        new URL("../../../scripts/verify-pr.sh", import.meta.url),
+        "utf8",
+      );
+      const result = spawnSync(
+        process.platform === "win32" ? join(process.env.ProgramFiles!, "Git/bin/bash.exe") : "bash",
+        ["-c", stub + script],
+        {
+          cwd: repo,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            GIT_ALLOW_PROTOCOL: "file",
+            GIT_CONFIG_NOSYSTEM: "1",
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GITHUB_WORKSPACE: "..",
+            RUNNER_TEMP: "..",
+            GITHUB_STEP_SUMMARY: "../summary",
+            GITHUB_EVENT_PATH: "unused",
+            GITHUB_REPOSITORY: "org/project",
+            GITHUB_REF: "refs/pull/7/merge",
+            GITHUB_BASE_REF: "main",
+            GITHUB_EVENT_NAME: "pull_request",
+            PR_NUMBER: "7",
+            HEAD_SHA: head,
+            BASE_SHA: base,
+            REVIEWER_SHA: base,
+            GITHUB_SHA: event,
+            WORKFLOW_SHA: event,
+          },
+        },
+      );
+      const report = await readFile(join(fixture, "summary"), "utf8");
+      const expected = {
+        same: "buffered",
+        metadata: "buffered",
+        tree: "CHANGED_SOURCE_TREE",
+        base: "DIFFERENT_BASE_PARENT",
+        head: "DIFFERENT_HEAD_PARENT",
+        late: "STALE_EVENT",
+        "late-tree": "CHANGED_SOURCE_TREE",
+        missing: "MISSING_GIT_OBJECT",
+      }[kind];
+      expect(report).toContain(expected);
+      expect(result.status).toBe(expected === "buffered" ? 0 : 1);
+      if (result.status) expect(report).not.toContain("buffered");
+      if (kind.startsWith("late")) expect(report).toContain("after analysis");
+    },
+  );
+
   it("uses the requested snapshot and keeps the Git index intact", async () => {
     const path = "two words.ts";
     await put(path, "const value = 'base';\n");
