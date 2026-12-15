@@ -63,3 +63,20 @@ it.each([
 ])("keeps unsupported or malformed input incomplete in %s / %s", async (name, code) => {
   expect(await analyze(code, name)).toMatchObject({ analyzed: 0, findings: [] });
 });
+it.each(["1.234567890123456789", "12_345.678_901_234_567_89e-3", ".1234567890123456789"])(
+  "proves observable loss of significant digits in %s",
+  async (value) => {
+    const code = `const options = {rates: [\n  -${value}]};`;
+    await verify(code, "no-loss-of-precision", "rounded-integer-literal", 2);
+    const ts = await analyze(`const x: number = (\n${value});`, "rates.ts");
+    expect(ts.findings.map((f) => [f.line, f.evidence])).toEqual([[2, value + ");"]]);
+    expect((await analyze(code, "script.js", "snapshot")).findings).toEqual([]);
+  },
+);
+it("ignores normal binary approximation, redundant zeroes, exact fractions and non-decimal syntax", async () => {
+  const r = await analyze(
+    "const rates=[.1, 12.345678901234567, 0.10000000000000000, 0.00000095367431640625, 1.0000000000000002220446049250313080847263336181640625, 0xabcd, 1.2e-320];",
+  );
+  expect(r.analyzed).toBe(1);
+  expect(r.findings).toEqual([]);
+});

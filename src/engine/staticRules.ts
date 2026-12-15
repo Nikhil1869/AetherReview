@@ -139,14 +139,46 @@ function roundedInteger(node: ts.NumericLiteral): boolean {
   );
 }
 
+// Compare the significand as an integer at the written decimal scale.
+// A non-exact binary representation alone (e.g. 0.1) is insufficient.
+function roundedFraction(node: ts.NumericLiteral): boolean {
+  if (node.end - node.getStart() > 128) return false;
+  const raw = node.getText().replaceAll("_", "");
+  const match = /^(\d*)\.(\d+)(?:e([+-]?\d+))?$/i.exec(raw);
+  if (!match) return false;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || Number.isInteger(value) || value < 2 ** -1022) return false;
+  const whole = match[1],
+    all = whole + match[2];
+  const start = all.search(/[1-9]/);
+  const digits = all.slice(start).replace(/0+$/, "");
+  if (digits.length < 16 || digits.length > 100) return false;
+  const exponent = whole.length - start - 1 + Number(match[3] ?? 0);
+  const [mantissa, power] = value.toExponential(digits.length - 1).split("e");
+  return exponent !== Number(power) || digits !== mantissa.replace(".", "");
+}
+
 /** Each rule identifies its anchor in the full AST. The caller checks the diff. */
-export function checkBehavior(node: ts.Node, program: ts.Program, emit: Emit): void {
+export function checkBehavior(
+  node: ts.Node,
+  program: ts.Program,
+  emit: Emit,
+  profile: "review" | "snapshot",
+): void {
   if (ts.isNumericLiteral(node) && roundedInteger(node))
     emit(
       node,
       "rounded-integer-literal",
       "Number literal rounds to a different integer",
       "The Number value differs from the integer written here. Use a BigInt or a string when the exact digits matter.",
+    );
+  // Keep the established precision rule ID for fixed-point significands.
+  if (profile === "review" && ts.isNumericLiteral(node) && roundedFraction(node))
+    emit(
+      node,
+      "rounded-integer-literal",
+      "Number literal loses written decimal digits",
+      "The Number value gives different digits when rounded back to the precision written here. Use a string or an exact decimal representation if those digits matter.",
     );
   if (ts.isObjectLiteralExpression(node)) {
     const seen = new Set<string>();

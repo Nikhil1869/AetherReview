@@ -146,7 +146,7 @@ export async function analyzeStaticSource(
     const stack: ts.Node[] = [source];
     while (stack.length) {
       const node = stack.pop()!;
-      checkBehavior(node, program, emit);
+      checkBehavior(node, program, emit, profile);
       if (profile === "review") checkControlFlow(node, emit);
       if (
         ts.isVariableDeclaration(node) &&
