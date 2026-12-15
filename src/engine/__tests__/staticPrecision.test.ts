@@ -80,3 +80,55 @@ it("ignores normal binary approximation, redundant zeroes, exact fractions and n
   expect(r.analyzed).toBe(1);
   expect(r.findings).toEqual([]);
 });
+it.each([
+  "do { log(); break; } while (retry());",
+  "try { log(); throw problem; } catch { recover(); } finally { cleanup(); }",
+  "audit(); { /* falls through */ }",
+  "{ report('fall through'); }",
+])("checks switch boundaries after %s", async (body) => {
+  const code = `switch (key) {\ncase 'first': ${body}\n default: finish(); }`;
+  await verify(code, "no-fallthrough", "switch-fallthrough", 3);
+  const result = await analyze("declare const key: string;\n" + code, "state.ts");
+  expect(result.findings.filter((f) => f.rule === "switch-fallthrough").map((f) => f.line)).toEqual(
+    [4],
+  );
+});
+it.each([
+  "do { if (stop) return; break; } while (again);",
+  "do { break outer; } while (retry);",
+  "try { throw problem; } catch { break; }",
+  "try { throw problem; } catch { recover(); } finally { return; }",
+  "{ work(); /* falls through */ }",
+  "work(); /* fall through */",
+  "{ }",
+])("does not assert switch fallthrough across %s", async (body) => {
+  const r = await analyze(
+    `function f(key: number) {outer: switch(key){case 1: ${body}\ncase 2: return;}}`,
+    "x.ts",
+  );
+  expect(r.analyzed).toBe(1);
+  expect(r.findings.filter((f) => f.rule === "switch-fallthrough")).toEqual([]);
+});
+it("distinguishes an unreachable outer back edge from guaranteed termination", async () => {
+  const code = "function read() {\n while (ready) {\n for (;;) { if (done) return; poll(); }\n } }";
+  await verify(code, "no-unreachable-loop", "single-iteration-loop", 2);
+  const r = await analyze(
+    "for (const item of queue as Item[]) {\n while ((true)) { poll(item); } }",
+    "queue.ts",
+  );
+  expect(r.findings.map((f) => [f.rule, f.line])).toEqual([["single-iteration-loop", 1]]);
+});
+it.each([
+  "if (ready) break;",
+  "if (retry) continue outer;",
+  "try { read(); } finally { if (done) break; }",
+  "run();".repeat(100),
+])("declines unsupported inner exits and exhausted proof budgets %#", async (body) => {
+  const result = await analyze(`outer: while (ready) { for (;;) { ${body} } }`);
+  expect(result.analyzed).toBe(1);
+  expect(
+    result.findings.filter(
+      (f) => f.rule === "single-iteration-loop" && f.evidence?.startsWith("outer"),
+    ),
+  ).toEqual([]);
+});

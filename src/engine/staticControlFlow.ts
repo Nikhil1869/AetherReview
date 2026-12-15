@@ -59,13 +59,56 @@ function simpleStatement(s: ts.Statement) {
   return ts.isExpressionStatement(s) || ts.isVariableStatement(s) || ts.isEmptyStatement(s);
 }
 
+// Prove a simple prefix followed by one local transfer. Unknown branches,
+// labels, rethrows and overriding finally transfers stay outside this proof.
+function simplePrefix(items: readonly ts.Statement[]) {
+  return items.slice(0, -1).every(simpleStatement);
+}
+
+function fallsThrough(statement: ts.Statement): boolean {
+  if (ts.isBlock(statement)) return statement.statements.every(simpleStatement);
+  if (ts.isDoStatement(statement)) {
+    const body = ts.isBlock(statement.statement)
+      ? statement.statement.statements
+      : [statement.statement];
+    const last = body.at(-1);
+    return !!last && ts.isBreakStatement(last) && !last.label && simplePrefix(body);
+  }
+  if (ts.isTryStatement(statement) && statement.catchClause) {
+    const body = statement.tryBlock.statements;
+    const last = body.at(-1);
+    return (
+      !!last &&
+      ts.isThrowStatement(last) &&
+      simplePrefix(body) &&
+      statement.catchClause.block.statements.every(simpleStatement) &&
+      (!statement.finallyBlock || statement.finallyBlock.statements.every(simpleStatement))
+    );
+  }
+  return simpleStatement(statement);
+}
+
+// A fallthrough marker belongs at the clause boundary or at the end
+// of its sole scoped block. Text inside unrelated statements is not a marker.
+function documented(prev: ts.CaseOrDefaultClause, next: ts.CaseOrDefaultClause) {
+  const source = prev.getSourceFile();
+  const last = prev.statements.at(-1)!;
+  const start = prev.statements.length === 1 && ts.isBlock(last) ? last.statements.end : last.end;
+  return /falls?[\s_-]*thr(?:ough|u)/i.test(source.text.slice(start, next.getStart(source)));
+}
+
 // An unlabelled continue inside a nested loop cannot continue the outer loop.
-function mayContinueOuterLoop(inner: ts.IterationStatement): boolean {
+function mayEscape(inner: ts.IterationStatement, includeBreak: boolean): boolean {
   const pending: ts.Node[] = [inner];
   let remaining = 256;
   while (pending.length) {
     const node = pending.pop()!;
-    if (!remaining-- || (ts.isContinueStatement(node) && node.label)) return true;
+    if (
+      !remaining-- ||
+      (includeBreak && ts.isBreakStatement(node)) ||
+      (ts.isContinueStatement(node) && node.label)
+    )
+      return true;
     if (!ts.isFunctionLike(node))
       ts.forEachChild(node, (child) => {
         pending.push(child);
@@ -79,6 +122,14 @@ function mayContinueOuterLoop(inner: ts.IterationStatement): boolean {
 function exitsLoop(s: ts.Statement, loop: ts.IterationStatement, depth = 0): boolean {
   if (depth > 16) return false;
   if (ts.isReturnStatement(s) || ts.isThrowStatement(s)) return true;
+  // An unconditional inner loop need not terminate. If it cannot break or
+  // continue an enclosing label, the outer back edge is still unreachable.
+  if (
+    (ts.isForStatement(s) && !s.condition) ||
+    ((ts.isWhileStatement(s) || ts.isDoStatement(s)) &&
+      unwrap(s.expression).kind === ts.SyntaxKind.TrueKeyword)
+  )
+    return !mayEscape(s, true);
   if (ts.isBreakStatement(s)) {
     const { target } = destination(s);
     for (let n: ts.Node | undefined = loop; n && !ts.isFunctionLike(n); n = n.parent)
@@ -96,7 +147,7 @@ function exitsLoop(s: ts.Statement, loop: ts.IterationStatement, depth = 0): boo
       if (exitsLoop(item, loop, depth + 1)) return true;
       if (
         !simpleStatement(item) &&
-        !(ts.isIterationStatement(item, false) && !mayContinueOuterLoop(item))
+        !(ts.isIterationStatement(item, false) && !mayEscape(item, false))
       )
         return false;
     }
@@ -148,29 +199,27 @@ export function checkControlFlow(node: ts.Node, emit: Emit) {
       node.getFirstToken() ?? node,
       "single-iteration-loop",
       "Loop body cannot reach a second iteration",
-      "Every path through this body leaves the loop before its next iteration. Check whether a conditional or a different transfer was intended.",
+      "No path through this body can start another iteration, even if a nested loop runs indefinitely. Check whether a conditional or a different transfer was intended.",
     );
   if (ts.isCaseBlock(node)) {
     for (let i = 1; i < node.clauses.length; i++) {
       const prev = node.clauses[i - 1],
         next = node.clauses[i];
       if (
-        !prev.statements.some((s) => !ts.isEmptyStatement(s)) ||
-        !prev.statements.every(simpleStatement)
-      )
-        continue;
-      const source = node.getSourceFile();
-      if (
-        /falls?[\s_-]*thr(?:ough|u)/i.test(
-          source.text.slice(prev.getStart(source), next.getStart(source)),
-        )
+        !prev.statements.some(
+          (s) =>
+            !ts.isEmptyStatement(s) &&
+            (!ts.isBlock(s) || s.statements.some((item) => !ts.isEmptyStatement(item))),
+        ) ||
+        !prev.statements.every(fallsThrough) ||
+        documented(prev, next)
       )
         continue;
       emit(
         next.getFirstToken() ?? next,
         "switch-fallthrough",
         "Switch clause falls through to the next label",
-        "When the preceding statements finish normally, execution enters this clause without testing its label. Add a break if unintended or document the fallthrough.",
+        "When the preceding statements finish normally, execution enters this clause without testing its label. Add a break if unintended or document fallthrough immediately before this label.",
       );
     }
   }
