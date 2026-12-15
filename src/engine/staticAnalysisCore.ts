@@ -17,6 +17,42 @@ function freshLiteral(node: ts.Expression): ts.Expression | undefined {
     return node;
 }
 
+// TS1121 is also produced for valid legacy octal tokens in non-strict
+// JavaScript. Accept only exact, independently decoded data-property names.
+// Skip nested strict contexts entirely and never waive a structural error.
+function legacyScriptKeys(source: ts.SourceFile, diagnostics: readonly ts.Diagnostic[]) {
+  if (
+    !/\.c?js$/i.test(source.fileName) ||
+    ts.isExternalModule(source) ||
+    diagnostics.some((d) => d.code !== 1121 || d.start === undefined || !d.length)
+  )
+    return false;
+  for (const statement of source.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
+    if (statement.expression.text === "use strict") return false;
+  }
+  const pending = new Map(diagnostics.map((d) => [d.start, d.length]));
+  const stack: ts.Node[] = [source];
+  while (stack.length && pending.size) {
+    const node = stack.pop()!;
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) continue;
+    if (ts.isPropertyAssignment(node) && ts.isNumericLiteral(node.name)) {
+      const key = node.name;
+      const start = key.getStart(source);
+      const length = key.end - start;
+      if (length === pending.get(start) && length <= 18) {
+        const raw = key.getText(source);
+        if (/^0[0-7]+$/.test(raw) && String(Number.parseInt(raw, 8)) === key.text)
+          pending.delete(start);
+      }
+    }
+    ts.forEachChild(node, (child) => {
+      stack.push(child);
+    });
+  }
+  return pending.size === 0;
+}
+
 /** Parser-only adapter. The compiler receives in-memory source and never loads a project. */
 export async function analyzeStaticSource(
   files: FileDiff[],
@@ -80,7 +116,9 @@ export async function analyzeStaticSource(
       },
     );
     // A recovered AST may contain synthetic nodes. Abstain on malformed inputs.
-    if (program.getSyntacticDiagnostics(source).length) continue;
+    const diagnostics = program.getSyntacticDiagnostics(source);
+    if (diagnostics.length && (profile === "snapshot" || !legacyScriptKeys(source, diagnostics)))
+      continue;
     const emit = (node: ts.Node, rule: string, title: string, comment: string) => {
       const start = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       const end =
