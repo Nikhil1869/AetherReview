@@ -1,0 +1,23 @@
+{
+  "pin": "29e0eec056746b909a00206b164c6e187ac47f3b",
+  "candidate": {
+    "bundleSha256": "1ee5a99339f4768a4bd6aec13233d037bb87b90ead680e2740ae3c8fa86bb4c5",
+    "lockSha256": "aee2e5d657888d3283dec3bddbd55d4d07bc1293b876b996f5283827305703b4",
+    "node": "v24.16.0",
+    "revision": "f2d3a4a63f2e2772bc8862807f380bebd3bf1dcc"
+  },
+  "configSha256": "a87a651dcccbc8b3aef3baeeca60699f296634180fad943ffa9dfacc8e2fd8cf",
+  "digests": {
+    "package-lock.json": "aee2e5d657888d3283dec3bddbd55d4d07bc1293b876b996f5283827305703b4",
+    "scripts/evaluation/eslint-corpus.json": "42fe3e8bbb05a0880f3ab4e6674a95af5cdf31dd07d47c2f17ab4320e24fe570",
+    "scripts/evaluation/run-corpus.mjs": "47f08efede8c1f0733ba1b9dadeb8e8b18f3bde5b35e8ed6146d04dd454a1eec",
+    "scripts/evaluation/score-corpus.mjs": "b2a0fe4690f6ed7b1a69e740b2a2a160869946b30e9ec2129e66c2b7f3ea95d5",
+    "scripts/evaluation/resource-usage.mjs": "4d1472aefacf753b1672da5f0f80e2bebaa0845c13508b0c4b1aa191bc8a9113",
+    "scripts/evaluation/capture.mjs": "4cff1760a60b47db0c3c39dc087b5a05e19a8e793e08ae7d5334b712c07e2ebb",
+    "scripts/evaluation/bench-pr.mjs": "fcc7a2a3745dcf404e276bc6a442c179c36f74fbf47ae2b23a6d1445ef664a7d",
+    "scripts/evaluation/blind-predict.mjs": "14e04f38e9b6b367a0e00e9e77cec0e8e42083c073c7a202f5a9d1b8f6334f6b",
+    "scripts/evaluation/blind-metrics.mjs": "aab103fcd33bfe766515fab0fd5b724e2bb6ea97fc620ed50bd97be5fae4b454",
+    "scripts/evaluation/blind-data.mjs": "b1db15f6bf8ac71504fafe6af6118498bd2d596c8818d24fff739534a1e54441",
+    "scripts/evaluation/blind-score.mjs": "fa0d2d61ee8841f2628e4410fab437a4f85a90acb4e23f7d02eeaadc78bd0bd9"
+  }
+}
